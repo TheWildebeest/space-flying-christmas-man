@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rocket Santa: Steering Update</title>
+<title>Space Flying Christmas Man | v0.2.0</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px;
@@ -30,7 +30,7 @@
 </head>
 <body>
 <main>
-  <header><div><h1>🚀 Rocket Santa</h1><div class="sub">Steering update</div></div><div class="sub">Prototype 02</div></header>
+  <header><div><h1>🚀 Space Flying Christmas Man</h1><div class="sub">Steering update</div></div><div class="sub">Prototype 02</div></header>
   <section class="stage">
     <canvas id="game" width="720" height="440" aria-label="Rocket Santa game"></canvas>
     <div class="hud"><span id="alt">ALTITUDE 0 m</span><span id="fuel">FUEL 100%</span></div>
@@ -45,7 +45,7 @@
   </div>
   <div class="footer">
     <span>Steer: ← → or A / D<br>Thrust: hold SPACE or THRUST</span>
-    <button class="launch" id="launch">LAUNCH SANTA</button>
+    <button class="launch" id="launch">LAUNCH CHRISTMAS MAN</button>
   </div>
 </main>
 <script>
@@ -53,16 +53,16 @@
   const $ = id => document.getElementById(id);
   const canvas = $('game'), ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, GROUND = 365;
-  let santa, active = false, burning = false, left = false, right = false, tilt = 0;
-  let cameraY = 0, maxAltitude = 0, lastTime = 0, particles = [];
+  let santa, active = false, burning = false, left = false, right = false, down = false, tilt = 0, vx = 0;
+  let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [];
 
-  const clouds = Array.from({length:14}, (_,i) => ({
-    x:(i*137+40)%W, y:(i*79+20)%400, scale:.6+(i%3)*.25
+  const clouds = Array.from({length:18}, () => ({
+    x:Math.random()*W, y:Math.random()*500, scale:.5+Math.random()*.6
   }));
 
   function reset() {
-    santa = {x:W/2, y:GROUND-32, vy:0, fuel:100};
-    cameraY=0; maxAltitude=0; particles=[]; tilt=0;
+    santa = {x:W/2, y:GROUND-32, vy:0, vx:0, fuel:100};
+    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; tilt=0;
     updateHud();
   }
   function updateHud() {
@@ -79,9 +79,20 @@
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
     ctx.fillStyle='#8493a8'; ctx.fillRect(-24,-8,13,28);
     if(active && burning && santa.fuel>0) {
-      ctx.fillStyle='#ffae35'; ctx.beginPath(); ctx.moveTo(-18,20);
-      ctx.lineTo(-27,48+Math.random()*9); ctx.lineTo(-10,20); ctx.fill();
-      ctx.fillStyle='#fff2a6'; ctx.fillRect(-18,24,4,14);
+      ctx.fillStyle='#ffae35';
+      ctx.beginPath();
+      ctx.moveTo(-17.5,20);
+      ctx.lineTo(-25,48+Math.random()*12);
+      ctx.lineTo(-10,48+Math.random()*12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle='#fff2a6';
+      ctx.beginPath();
+      ctx.moveTo(-17.5,22);
+      ctx.lineTo(-22,40+Math.random()*8);
+      ctx.lineTo(-13,40+Math.random()*8);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.fillStyle='#302c3c'; ctx.fillRect(-10,17,9,10); ctx.fillRect(4,17,9,10);
     ctx.fillStyle='#d83d45'; ctx.fillRect(-14,-4,28,25);
@@ -100,19 +111,24 @@
     const sky=ctx.createLinearGradient(0,0,0,H);
     sky.addColorStop(0,'#52b8ed'); sky.addColorStop(1,'#e1f7ff');
     ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
-    clouds.forEach(o => drawCloud(o.x,(o.y+cameraY*.28)%500,o.scale));
+    clouds.forEach(o => drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale));
 
     const groundScreenY=GROUND+cameraY;
-    ctx.fillStyle='#8cce82'; ctx.beginPath(); ctx.moveTo(0,groundScreenY+12);
-    ctx.quadraticCurveTo(150,groundScreenY-45,320,groundScreenY+10);
-    ctx.quadraticCurveTo(510,groundScreenY-35,720,groundScreenY+8);
-    ctx.lineTo(720,H); ctx.lineTo(0,H); ctx.fill();
-    ctx.fillStyle='#4b9957'; ctx.fillRect(0,groundScreenY+17,720,120);
-    ctx.fillStyle='#fff1c8'; ctx.fillRect(0,groundScreenY+14,720,4);
+    const tileX=((cameraX%W)+W)%W;
+    for(let k=0;k<2;k++){
+      ctx.save(); ctx.translate(k*W-tileX,0);
+      ctx.fillStyle='#8cce82'; ctx.beginPath(); ctx.moveTo(0,groundScreenY+12);
+      ctx.quadraticCurveTo(150,groundScreenY-45,320,groundScreenY+10);
+      ctx.quadraticCurveTo(510,groundScreenY-35,720,groundScreenY+8);
+      ctx.lineTo(720,H); ctx.lineTo(0,H); ctx.fill();
+      ctx.fillStyle='#4b9957'; ctx.fillRect(0,groundScreenY+17,720,120);
+      ctx.fillStyle='#fff1c8'; ctx.fillRect(0,groundScreenY+14,720,4);
+      ctx.restore();
+    }
 
     particles.forEach(p => {
       ctx.globalAlpha=Math.max(0,p.life/25); ctx.fillStyle=p.color;
-      ctx.beginPath(); ctx.arc(p.x,p.y+cameraY,p.radius,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.radius,0,Math.PI*2); ctx.fill();
     });
     ctx.globalAlpha=1;
     drawSanta(santa.x,santa.y+cameraY);
@@ -128,15 +144,21 @@
     // Rocket Santa steering: hold left or right and the rocket tilts,
     // leaning into the hold to push Santa up or settle him down.
     const steer=(right?1:0)-(left?1:0);
+    const velX=(right?1:0)-(left?1:0);
     tilt+=(steer*.42-tilt)*.18*dt;
-    if(steer) santa.vy-=.4*steer*dt;
+    if(down) santa.vy+=.4*dt;
+    const ACCEL=.55, MAX_VX=8, DRAG=.88;
+    if(velX) santa.vx+=velX*ACCEL*dt;
+    else santa.vx*=Math.pow(DRAG,dt);
+    santa.vx=Math.max(-MAX_VX,Math.min(MAX_VX,santa.vx));
+    cameraX+=santa.vx*dt;
 
     // Vertical rocket physics.
     if(burning&&santa.fuel>0) {
       santa.vy-=.55*dt;
       santa.fuel=Math.max(0,santa.fuel-.2*dt);
       if(Math.random()<.8) particles.push({
-        x:santa.x-16+(Math.random()-.5)*12, y:santa.y+cameraY+24,
+        x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+24,
         radius:2+Math.random()*4, life:20,
         color:Math.random()>.5?'#ff9b32':'#fff0a6'
       });
@@ -161,6 +183,7 @@
     $('launch').textContent='RESTART';
   }
   function setBurn(v){burning=v&&active;}
+  function setDown(v){down=v&&active;}
   function setLeft(v){left=v&&active;}
   function setRight(v){right=v&&active;}
   function bindHold(id,setter) {
@@ -173,17 +196,19 @@
   }
   bindHold('left',setLeft); bindHold('right',setRight); bindHold('thrust',setBurn);
   $('launch').addEventListener('click',launch);
-  window.addEventListener('keydown',e=>{
+  window.addEventListener('keydown', (e) => {
     if(e.code==='Space'){e.preventDefault();if(!active)launch();setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();setLeft(true);}
     if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();setRight(true);}
+    if(e.code==='ArrowDown'){e.preventDefault();setDown(true);}
   });
   window.addEventListener('keyup',e=>{
     if(e.code==='Space')setBurn(false);
     if(e.code==='ArrowLeft'||e.code==='KeyA')setLeft(false);
     if(e.code==='ArrowRight'||e.code==='KeyD')setRight(false);
+    if(e.code==='ArrowDown')setDown(false);
   });
-  window.addEventListener('blur',()=>{burning=false;left=false;right=false;});
+  window.addEventListener('blur',()=>{burning=false;left=false;right=false;down=false;});
   reset(); requestAnimationFrame(frame);
 })();
 </script>
