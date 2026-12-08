@@ -177,7 +177,7 @@
     update(dt); draw(); requestAnimationFrame(frame);
   }
   function launch() {
-    reset(); active=true; santa.vy=-5.2;
+    reset(); active=true; santa.vy=0;
     $('thrust').disabled=false;
     $('status').textContent='Flying! Steer and use your rocket.';
     $('launch').textContent='RESTART';
