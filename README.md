@@ -1,6 +1,6 @@
 # 🚀 Space flying christmas man
 
-Single-file HTML5 canvas game — no build tools, no dependencies. Just open `space-flying-christmas-man.html` in a browser. Labeled **Prototype 02.5: Steering update (missing horizontal velocity)**.
+Single-file HTML5 canvas game — no build tools, no dependencies. Just open `index.html` in a browser. Labeled **Prototype 02.5: Steering update (missing horizontal velocity)**.
 
 ## Gameplay
 
