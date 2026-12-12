@@ -29,6 +29,22 @@
     aspect-ratio:1; background:url(sprites/jc-walk-right.png) 0 0 / 400% 400% no-repeat;
     filter:drop-shadow(0 8px 18px #0006); transition:left 1.7s ease-out; }
   #start-santa.arrived { left:50%; }
+  .hill-layer { position:absolute; left:0; right:0; bottom:0; overflow:hidden; pointer-events:none; }
+  #start-hills-far { height:32%; }
+  #start-hills-near { height:24%; }
+  .hill-strip { position:absolute; left:0; bottom:0; display:flex; width:200%; height:100%;
+    animation:hill-scroll linear infinite; }
+  .hill-tile { flex:none; width:50%; height:100%; }
+  #start-hills-far .hill-strip { animation-duration:70s; }
+  #start-hills-near .hill-strip { animation-duration:40s; }
+  @keyframes hill-scroll { from { transform:translateX(0); } to { transform:translateX(-50%); } }
+  #start-props { position:absolute; left:0; right:0; bottom:8px; height:65%; overflow:hidden; pointer-events:none; }
+  #start-props .prop { position:absolute; bottom:0; left:100%; display:block; }
+  .prop.tree { height:92%; aspect-ratio:60/100; }
+  .prop.lamp { height:100%; aspect-ratio:44/120; }
+  .prop.sign { height:86%; aspect-ratio:90/110; }
+  #start-snow { height:6%; }
+  #start-snow .hill-strip { animation-duration:24s; }
   #start-celebrate { position:absolute; bottom:0; left:50%; transform:translateX(-50%); height:80%;
     display:none; filter:drop-shadow(0 8px 18px #0006); }
   #start-screen.celebrating #start-santa { display:none; }
@@ -59,10 +75,14 @@
   .controls { margin-top:12px; }
   .group { display:flex; gap:8px; }
   .footer { margin-top:12px; color:#c3d1eb; font-size:13px; }
+  #fade-in { position:fixed; inset:0; z-index:999; background:#000; pointer-events:none;
+    animation:fade-from-black 1.2s ease-out forwards; }
+  @keyframes fade-from-black { from { opacity:1; } to { opacity:0; visibility:hidden; } }
   @media(max-width:520px) { body { padding:10px; } .footer { align-items:flex-start; } }
 </style>
 </head>
 <body>
+<div id="fade-in" aria-hidden="true"></div>
 <main>
   <header><div><h1>🚀 Space Flying Christmas Man</h1><div class="sub">Steering update</div></div><div class="sub">Prototype 02</div></header>
   <section class="stage">
@@ -73,8 +93,62 @@
     </div>
     <div id="start-screen">
       <img id="start-image" src="start-screen.png" alt="Space Flying Christmas Man title screen">
+      <div id="start-hills-far" class="hill-layer"><div class="hill-strip">
+        <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 40 Q90 64 180 40 T360 40 T540 40 T720 40 L720 100 L0 100 Z" fill="#9db8de"/>
+        </svg>
+      </div></div>
+      <div id="start-hills-near" class="hill-layer"><div class="hill-strip">
+        <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 88 Q90 74 180 88 T360 88 T540 88 T720 88 L720 100 L0 100 Z" fill="#e8f0ff"/>
+          <path d="M0 96 Q90 86 180 96 T360 96 T540 96 T720 96 L720 100 L0 100 Z" fill="#c9d9f0"/>
+        </svg>
+      </div></div>
+      <div id="start-props"></div>
+      <template id="prop-templates">
+        <svg class="prop tree" viewBox="0 0 60 100" aria-hidden="true">
+          <ellipse cx="30" cy="97" rx="18" ry="3" fill="#1c2c4a" opacity=".25"/>
+          <rect x="26" y="82" width="8" height="16" rx="2" fill="#6b4423"/>
+          <polygon points="30,4 48,34 12,34" fill="#2f7d4f"/>
+          <polygon points="30,24 52,60 8,60" fill="#286b45"/>
+          <polygon points="30,44 56,84 4,84" fill="#215c3b"/>
+          <path d="M12 34 Q30 40 48 34" stroke="#eef6ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M8 60 Q30 67 52 60" stroke="#eef6ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <path d="M4 84 Q30 92 56 84" stroke="#eef6ff" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <circle cx="30" cy="4" r="4" fill="#ffd166"/>
+          <circle cx="22" cy="52" r="2.5" fill="#f36b50"/>
+          <circle cx="38" cy="72" r="2.5" fill="#6fb7ff"/>
+          <circle cx="26" cy="78" r="2.5" fill="#ffd166"/>
+        </svg>
+        <svg class="prop lamp" viewBox="0 0 44 120" aria-hidden="true">
+          <ellipse cx="22" cy="117" rx="15" ry="3" fill="#1c2c4a" opacity=".25"/>
+          <circle cx="22" cy="26" r="22" fill="#ffd166" opacity=".14"/>
+          <circle cx="22" cy="26" r="12" fill="#ffd166" opacity=".18"/>
+          <path d="M12 16 L22 6 L32 16 Z" fill="#232b3a"/>
+          <rect x="14" y="16" width="16" height="20" rx="2" fill="#232b3a"/>
+          <rect x="17" y="19" width="10" height="14" rx="1" fill="#ffe7a3"/>
+          <rect x="19" y="36" width="6" height="5" fill="#232b3a"/>
+          <rect x="20" y="41" width="4" height="62" fill="#232b3a"/>
+          <circle cx="22" cy="58" r="3" fill="#232b3a"/>
+          <rect x="16" y="103" width="12" height="5" rx="1" fill="#232b3a"/>
+          <path d="M12 108 h20 l-3 10 h-14 Z" fill="#1b2230"/>
+        </svg>
+        <svg class="prop sign" viewBox="0 0 90 110" aria-hidden="true">
+          <ellipse cx="45" cy="107" rx="16" ry="3" fill="#1c2c4a" opacity=".25"/>
+          <rect x="42" y="34" width="6" height="72" rx="2" fill="#6b4423"/>
+          <rect x="8" y="8" width="70" height="24" rx="4" fill="#7a4a26" stroke="#e8d3a8" stroke-width="2"/>
+          <text x="43" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#ffefc9">NORTH POLE</text>
+          <polygon points="26,38 62,38 62,54 26,54 16,46" fill="#7a4a26" stroke="#e8d3a8" stroke-width="2"/>
+          <text x="42" y="50" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#ffefc9">WORKSHOP</text>
+        </svg>
+      </template>
       <div id="start-santa" role="img" aria-label="Santa walking in"></div>
       <img id="start-celebrate" src="sprites/jc-main.webp" alt="Santa celebrating">
+      <div id="start-snow" class="hill-layer"><div class="hill-strip">
+        <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 55 Q90 42 180 55 T360 55 T540 55 T720 55 L720 100 L0 100 Z" fill="#f4f8ff"/>
+        </svg>
+      </div></div>
       <button id="play" disabled>▶ PLAY</button>
     </div>
     <div id="pause-screen" class="hidden">
@@ -317,6 +391,7 @@
   function startGame() {
     if (started) return;
     started = true;
+    stopTheme();
     if (startAnim) startAnim.stop();
     $('start-screen').classList.add('hidden');
     $('launch').disabled = false;
@@ -416,6 +491,51 @@
     }, 1750);
     startAnim = { stop() { clearInterval(timer); clearTimeout(arriveTimer); } };
   })();
+  // Seamless scenery loops and the intro theme.
+  document.querySelectorAll('.hill-strip').forEach(strip =>
+    strip.appendChild(strip.firstElementChild.cloneNode(true)));
+
+  // One random prop crosses the start screen at a time, then a short gap.
+  const propHost = $('start-props');
+  const propTemplates = [...$('prop-templates').content.querySelectorAll('.prop')];
+  let lastPropKind = null;
+  function spawnProp() {
+    if (started) return;
+    let tpl;
+    do { tpl = propTemplates[Math.floor(Math.random() * propTemplates.length)]; }
+    while (tpl.classList.contains(lastPropKind) && propTemplates.length > 1);
+    lastPropKind = [...tpl.classList].find(c => c !== 'prop');
+    const el = tpl.cloneNode(true);
+    propHost.appendChild(el);
+    const distance = propHost.clientWidth + el.getBoundingClientRect().width;
+    const duration = distance / (propHost.clientWidth / 10) * 1000; // ~10s to cross
+    const anim = el.animate(
+      [{ transform: 'translateX(0)' }, { transform: `translateX(-${distance}px)` }],
+      { duration, easing: 'linear' }
+    );
+    anim.onfinish = () => { el.remove(); setTimeout(spawnProp, 2000); };
+  }
+  setTimeout(spawnProp, 1000);
+
+  const menuTheme = new Audio('intro_theme.mp3');
+  menuTheme.loop = true;
+  menuTheme.volume = 0.45;
+  const playTheme = () => { if (!started && menuTheme.paused) menuTheme.play().catch(() => {}); };
+  playTheme();
+  ['pointerdown','keydown'].forEach(ev => window.addEventListener(ev, playTheme, { once:true }));
+  function stopTheme() {
+    if (menuTheme.paused) return;
+    const fade = setInterval(() => {
+      menuTheme.volume = Math.max(0, menuTheme.volume - 0.04);
+      if (menuTheme.volume <= 0) {
+        clearInterval(fade);
+        menuTheme.pause();
+        menuTheme.currentTime = 0;
+        menuTheme.volume = 0.45;
+      }
+    }, 40);
+  }
+
   reset(); requestAnimationFrame(frame);
 })();
 </script>
