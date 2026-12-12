@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Space Flying Christmas Man | v0.2.0</title>
+<title>Jonathan Christmas | v0.3.0</title>
+<link rel="icon" type="image/png" href="favicon.png">
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px;
@@ -50,6 +51,7 @@
   #start-screen.celebrating #start-santa { display:none; }
   #start-screen.celebrating #start-celebrate { display:block; }
   #start-screen.celebrating #play { opacity:0; pointer-events:none; }
+  #start-screen.celebrating .hill-strip { animation-play-state:paused; }
   #start-screen.fading { opacity:0; transition:opacity .7s ease; }
   .confetti { position:absolute; z-index:2; border-radius:2px; pointer-events:none; opacity:0;
     animation:confetti-burst 1.6s ease-out forwards; }
@@ -208,7 +210,7 @@
   // Altitude scale: Santa's sprite spans 78 px in drawSanta (hat pom-pom y=-51 to boot soles y=27).
   const SANTA_HEIGHT_PX = 78, SANTA_HEIGHT_M = 1.8;
   const METRES_PER_PX = SANTA_HEIGHT_M / SANTA_HEIGHT_PX;
-  let santa, active = false, started = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, tilt = 0, vx = 0;
+  let santa, active = false, started = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, upsideDown = false, tilt = 0, vx = 0;
   let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [];
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
   const POWER_EASE = cubicBezier(0.5, 0, 0.85, 0.7); // slow near 0, fast near 100
@@ -247,7 +249,7 @@
 
   function reset() {
     santa = {x:W/2, y:GROUND-32, vy:0, vx:0, fuel:100};
-    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; tilt=0;
+    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; tilt=0; upsideDown=false;
     updateHud();
   }
   function updateHud() {
@@ -277,6 +279,7 @@
   function drawSanta(x,y) {
     if(!santaSheet.complete || !santaSheet.naturalWidth) return;
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
+    if (upsideDown) ctx.scale(1,-1);
     let frame = 0;
     if(active && burning && santa.fuel>0) frame = 1 + Math.floor(performance.now()/60) % 3;
     ctx.drawImage(santaSheet, frame*SANTA_FRAME_W, 0, SANTA_FRAME_W, SANTA_FRAME_H,
@@ -311,6 +314,8 @@
   }
   function finish() {
     active=false; burning=false; left=false; right=false;
+    upsideDown=false; tilt=0;
+    stopFlightTheme();
     $('thrust').disabled=true;
     $('launch').disabled=false;
     boostMessage=null; boostTimeout=0;
@@ -319,6 +324,7 @@
     $('status').textContent=`Flight over! Santa reached ${Math.round(maxAltitude * METRES_PER_PX)} metres.`;
     $('launch').textContent='FLY AGAIN';
     updateHud();
+    startLaunchTheme();
   }
   function update(dt) {
     if (!started || paused) return;
@@ -337,7 +343,9 @@
     // leaning into the hold to push Santa up or settle him down.
     const steer=(right?1:0)-(left?1:0);
     const velX=(right?1:0)-(left?1:0);
-    tilt+=(steer*.42-tilt)*.18*dt;
+    // When upside down the sprite is mirrored, so invert the lean to keep it intuitive.
+    const lean=(upsideDown?-steer:steer)*.42;
+    tilt+=(lean-tilt)*.18*dt;
     if(down) santa.vy+=.4*dt;
     const ACCEL=.55, MAX_VX=8, DRAG=.88;
     if(velX) santa.vx+=velX*ACCEL*dt;
@@ -347,16 +355,18 @@
 
     // Vertical rocket physics.
     if(burning&&santa.fuel>0) {
-      santa.vy-=.55*dt;
+      santa.vy+=(upsideDown?.55:-.55)*dt;
       santa.fuel=Math.max(0,santa.fuel-.2*dt);
       if(Math.random()<.8) particles.push({
-        x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+24,
+        x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+(upsideDown?-24:24),
         radius:2+Math.random()*4, life:20,
         color:Math.random()>.5?'#ff9b32':'#fff0a6'
       });
     }
     santa.vy+=.12*dt;
     santa.y+=santa.vy*dt;
+    // At the top of the arc Santa flips over; from then on thrust only pushes down.
+    if(!upsideDown && santa.vy>=0) { upsideDown=true; stopFlightTheme(); }
     maxAltitude=Math.max(maxAltitude,GROUND-32-santa.y);
     cameraY=Math.max(0,250-santa.y);
     
@@ -380,6 +390,7 @@
   }
   function launch() {
     if (!started || paused || !aiming) return;
+    stopLaunchTheme();
     // Capture the meter at the moment of launch: 100% is a perfect boost.
     const boostPct = Math.round(powerLevel);
     const boostMultiplier = Math.max(0, Math.min(1, powerLevel / 100));
@@ -401,6 +412,7 @@
     $('status').textContent='Flying! Steer and use your rocket.';
     $('launch').textContent='RESTART';
     updateHud();
+    startFlightTheme();
   }
   function startGame() {
     if (started) return;
@@ -411,6 +423,7 @@
     $('launch').disabled = false;
     powerPhase = 0; powerDirection = 1; powerLevel = 0;
     updateHud();
+    startLaunchTheme();
   }
   function spawnConfetti() {
     const host = $('start-screen');
@@ -439,6 +452,7 @@
     celebrating = true;
     $('play').disabled = true;
     startAnim.stop();
+    if (propAnim) propAnim.pause();
     $('start-screen').classList.add('celebrating');
     spawnConfetti();
     setTimeout(() => $('start-screen').classList.add('fading'), 2000);
@@ -447,7 +461,14 @@
   function setPaused(v) {
     if (!started) return;
     paused = v;
-    if (paused) { burning=false; left=false; right=false; down=false; }
+    if (paused) {
+      burning=false; left=false; right=false; down=false;
+      if (audioCtx) audioCtx.suspend().catch(() => {});
+    } else {
+      if (audioCtx) audioCtx.resume().catch(() => {});
+      startLaunchTheme();
+      startFlightTheme();
+    }
     const el = $('pause-screen');
     if (paused) el.classList.remove('hidden'); else el.classList.add('hidden');
   }
@@ -519,7 +540,7 @@
   // One random prop crosses the start screen at a time, then a short gap.
   const propHost = $('start-props');
   const propTemplates = [...$('prop-templates').content.querySelectorAll('.prop')];
-  let lastPropKind = null;
+  let lastPropKind = null, propAnim = null;
   function spawnProp() {
     if (started) return;
     let tpl;
@@ -530,22 +551,77 @@
     propHost.appendChild(el);
     const distance = propHost.clientWidth + el.getBoundingClientRect().width;
     const duration = distance / (propHost.clientWidth / 10) * 1000; // ~10s to cross
-    const anim = el.animate(
+    propAnim = el.animate(
       [{ transform: 'translateX(0)' }, { transform: `translateX(-${distance}px)` }],
       { duration, easing: 'linear' }
     );
-    anim.onfinish = () => { el.remove(); setTimeout(spawnProp, 2000); };
+    propAnim.onfinish = () => { el.remove(); setTimeout(spawnProp, 2000); };
   }
   setTimeout(spawnProp, 1000);
 
-  const menuTheme = new Audio('intro_theme.mp3');
+  const menuTheme = new Audio('music/intro-theme.mp3');
   menuTheme.loop = true;
   menuTheme.volume = 0.45;
+  let audioCtx = null;
+  function getAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  }
+  // Themes are fetched once, decoded, and played as looping buffer sources.
+  const FLIGHT_THEME_OFFSET = 57.975; // seconds into flight-theme for the first pass
+  function makeTrack(src, volume) { return { src, volume, buffer:null, loading:null, source:null }; }
+  const launchTrack = makeTrack('./music/launch-theme.wav', 0.4);
+  const flightTrack = makeTrack('./music/flight-theme.mp3', 0.4);
+  function loadTrack(track) {
+    if (track.buffer) return Promise.resolve(track.buffer);
+    if (!track.loading) {
+      const ctx = getAudioCtx();
+      track.loading = fetch(track.src)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+        .then(data => ctx.decodeAudioData(data))
+        .then(buf => (track.buffer = buf))
+        .catch(err => { console.warn('Audio unavailable:', track.src, err); return null; });
+    }
+    return track.loading;
+  }
+  function startTrack(track, offset, canPlay) {
+    if (!canPlay()) return;
+    const ctx = getAudioCtx();
+    ctx.resume().catch(() => {});
+    if (track.source) return;
+    loadTrack(track).then(buf => {
+      if (!buf || track.source || !canPlay()) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = buf.duration;
+      const gain = ctx.createGain();
+      gain.gain.value = track.volume;
+      src.connect(gain).connect(ctx.destination);
+      src.start(0, Math.max(0, Math.min(offset, buf.duration - 0.05)));
+      track.source = src;
+    });
+  }
+  function stopTrack(track) {
+    if (!track.source) return;
+    try { track.source.stop(); } catch (e) {}
+    track.source.disconnect();
+    track.source = null;
+  }
+  const startLaunchTheme = () => startTrack(launchTrack, 0, () => started && aiming && !paused);
+  const stopLaunchTheme = () => stopTrack(launchTrack);
+  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => started && active && !upsideDown && !paused);
+  const stopFlightTheme = () => stopTrack(flightTrack);
   const playTheme = () => { if (!started && menuTheme.paused) menuTheme.play().catch(() => {}); };
   $('start-intro').addEventListener('click', () => {
     $('title-card').classList.add('hidden');
     startIntro();
     playTheme();
+    // Unlock Web Audio and preload the themes during the intro.
+    getAudioCtx().resume().catch(() => {});
+    loadTrack(launchTrack);
+    loadTrack(flightTrack);
   });
   function stopTheme() {
     if (menuTheme.paused) return;
