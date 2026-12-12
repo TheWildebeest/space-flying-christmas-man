@@ -61,6 +61,14 @@
   #play { position:relative; z-index:1; background:#ffd166; color:#253047; font-size:18px; padding:14px 26px;
     opacity:0; pointer-events:none; transition:opacity .3s ease; }
   #play.visible { opacity:1; pointer-events:auto; }
+  #title-card { position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
+    background:#0d1730; }
+  #title-card.hidden { display:none; }
+  .title-card-inner { display:flex; flex-direction:column; align-items:center; gap:16px;
+    padding:22px 28px; border-radius:18px; background:#17345ce6; border:1px solid #52668e;
+    box-shadow:0 12px 40px #0006; max-width:90%; }
+  #title-image { height:clamp(120px, 24vh, 240px); width:auto; filter:drop-shadow(0 8px 18px #0006); }
+  #start-intro { background:#ffd166; color:#253047; font-size:18px; padding:14px 22px; }
   #pause-screen { position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center;
     background:#101a35cc; }
   .pause-card { text-align:center; padding:24px 32px; border-radius:16px; background:#17345ce6;
@@ -84,7 +92,7 @@
 <body>
 <div id="fade-in" aria-hidden="true"></div>
 <main>
-  <header><div><h1>🚀 Space Flying Christmas Man</h1><div class="sub">Steering update</div></div><div class="sub">Prototype 02</div></header>
+  <header><div><h1>🚀 Games Website</h1><div class="sub">Nice games</div></div><div class="sub">Play free online games</div></header>
   <section class="stage">
     <canvas id="game" width="720" height="440" aria-label="Rocket Santa game"></canvas>
     <div class="hud">
@@ -150,6 +158,12 @@
         </svg>
       </div></div>
       <button id="play" disabled>▶ PLAY</button>
+      <div id="title-card">
+        <div class="title-card-inner">
+          <img id="title-image" src="sprites/jc-main.webp" alt="Jonathan Christmas">
+          <button id="start-intro">Play Jonathan Christmas</button>
+        </div>
+      </div>
     </div>
     <div id="pause-screen" class="hidden">
       <div class="pause-card">
@@ -178,7 +192,7 @@
   </div>
   <div class="footer">
     <span>Steer: ← → or A / D<br>Thrust: hold SPACE or THRUST</span>
-    <button class="launch" id="launch" disabled>LAUNCH CHRISTMAS MAN</button>
+    <button class="launch" id="launch" disabled>LAUNCH JONATHAN</button>
   </div>
 </main>
 <script>
@@ -456,7 +470,13 @@
   window.addEventListener('keydown', (e) => {
     if(e.code==='Escape'){e.preventDefault();setPaused(!paused);return;}
     if(paused) return;
-    if(e.code==='Space'){e.preventDefault();if(!started){beginCelebration();return;}if(aiming)launch();setBurn(true);}
+    if(e.code==='Space'){e.preventDefault();
+      if(!started){
+        if(!$('title-card').classList.contains('hidden')) $('start-intro').click();
+        else beginCelebration();
+        return;
+      }
+      if(aiming)launch();setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();setLeft(true);}
     if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();setRight(true);}
     if(e.code==='ArrowDown'){e.preventDefault();setDown(true);}
@@ -468,9 +488,10 @@
     if(e.code==='ArrowDown')setDown(false);
   });
   window.addEventListener('blur',()=>{burning=false;left=false;right=false;down=false;setPaused(true);});
-  // Start screen: Santa walks in from the left and keeps walking on the spot.
+  // Intro: Santa walks in from the left and keeps walking on the spot.
   let startAnim = null;
-  (function walkIn() {
+  function startIntro() {
+    if (startAnim) return;
     const walker = $('start-santa'), playBtn = $('play');
     const WALK = { cols:4, rows:4, frames:16, ms:75 };
     let timer = null, frame = 0;
@@ -490,7 +511,7 @@
       playBtn.classList.add('visible');
     }, 1750);
     startAnim = { stop() { clearInterval(timer); clearTimeout(arriveTimer); } };
-  })();
+  }
   // Seamless scenery loops and the intro theme.
   document.querySelectorAll('.hill-strip').forEach(strip =>
     strip.appendChild(strip.firstElementChild.cloneNode(true)));
@@ -521,8 +542,11 @@
   menuTheme.loop = true;
   menuTheme.volume = 0.45;
   const playTheme = () => { if (!started && menuTheme.paused) menuTheme.play().catch(() => {}); };
-  playTheme();
-  ['pointerdown','keydown'].forEach(ev => window.addEventListener(ev, playTheme, { once:true }));
+  $('start-intro').addEventListener('click', () => {
+    $('title-card').classList.add('hidden');
+    startIntro();
+    playTheme();
+  });
   function stopTheme() {
     if (menuTheme.paused) return;
     const fade = setInterval(() => {
