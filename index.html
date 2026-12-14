@@ -10,9 +10,6 @@
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px;
     background: #101a35; color: white; font-family: system-ui, sans-serif; }
   main { width: min(100%, 900px); }
-  header, .stats, .controls, .footer { display:flex; justify-content:space-between; align-items:center; gap:12px; }
-  h1 { margin:0; font-size:clamp(24px,5vw,36px); }
-  .sub { color:#b9c9e8; font-size:13px; }
   .stage { position:relative; overflow:hidden; border:2px solid #52668e; border-radius:16px; margin-top:12px; }
   canvas { display:block; width:100%; height:auto; background:#8bd5f5; }
   .hud { position:absolute; inset:12px 14px auto; display:flex; justify-content:space-between; align-items:flex-start;
@@ -27,31 +24,33 @@
   #start-screen.hidden, #pause-screen.hidden { display:none; }
   #start-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   #start-santa { position:absolute; bottom:0; left:-30%; transform:translateX(-50%); height:80%;
-    aspect-ratio:1; background:url(sprites/jc-walk-right.png) 0 0 / 400% 400% no-repeat;
+    aspect-ratio:1; background:url(sprites/jc-walk-2.png) 0 0 / 400% 400% no-repeat;
     filter:drop-shadow(0 8px 18px #0006); transition:left 1.7s ease-out; }
   #start-santa.arrived { left:50%; }
+  .tut-text { position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:2;
+    padding:8px 14px; border-radius:10px; background:#101a35cc; border:1px solid #3a4a66;
+    color:#e8f0ff; font-weight:800; font-size:15px; white-space:nowrap;
+    opacity:0; transition:opacity .25s ease; pointer-events:none; }
+  .tut-text.show { opacity:1; }
+  .tut-text kbd { display:inline-block; min-width:1.5em; padding:1px 6px; margin:0 2px;
+    border-radius:5px; background:#2b3a55; border:1px solid #52668e; border-bottom-width:3px;
+    color:#fff; font:inherit; text-align:center; }
   .hill-layer { position:absolute; left:0; right:0; bottom:0; overflow:hidden; pointer-events:none; }
   #start-hills-far { height:32%; }
   #start-hills-near { height:24%; }
-  .hill-strip { position:absolute; left:0; bottom:0; display:flex; width:200%; height:100%;
-    animation:hill-scroll linear infinite; }
+  .hill-strip { position:absolute; left:0; bottom:0; display:flex; width:200%; height:100%; will-change:transform; }
   .hill-tile { flex:none; width:50%; height:100%; }
-  #start-hills-far .hill-strip { animation-duration:70s; }
-  #start-hills-near .hill-strip { animation-duration:40s; }
-  @keyframes hill-scroll { from { transform:translateX(0); } to { transform:translateX(-50%); } }
   #start-props { position:absolute; left:0; right:0; bottom:8px; height:65%; overflow:hidden; pointer-events:none; }
   #start-props .prop { position:absolute; bottom:0; left:100%; display:block; }
   .prop.tree { height:92%; aspect-ratio:60/100; }
   .prop.lamp { height:100%; aspect-ratio:44/120; }
   .prop.sign { height:86%; aspect-ratio:90/110; }
   #start-snow { height:6%; }
-  #start-snow .hill-strip { animation-duration:24s; }
   #start-celebrate { position:absolute; bottom:0; left:50%; transform:translateX(-50%); height:80%;
     display:none; filter:drop-shadow(0 8px 18px #0006); }
   #start-screen.celebrating #start-santa { display:none; }
   #start-screen.celebrating #start-celebrate { display:block; }
   #start-screen.celebrating #play { opacity:0; pointer-events:none; }
-  #start-screen.celebrating .hill-strip { animation-play-state:paused; }
   #start-screen.fading { opacity:0; transition:opacity .7s ease; }
   .confetti { position:absolute; z-index:2; border-radius:2px; pointer-events:none; opacity:0;
     animation:confetti-burst 1.6s ease-out forwards; }
@@ -79,22 +78,22 @@
   #resume { background:#ffd166; color:#253047; font-size:18px; padding:14px 26px; }
   button { border:0; border-radius:11px; padding:12px 16px; font:800 16px system-ui; cursor:pointer; touch-action:none; user-select:none; }
   button:disabled { opacity:.4; cursor:default; }
-  .steer { background:#344b70; color:white; min-width:64px; font-size:20px; }
-  .fire { background:#f36b50; color:white; min-width:125px; }
-  .launch { background:#ffd166; color:#253047; }
-  .controls { margin-top:12px; }
-  .group { display:flex; gap:8px; }
-  .footer { margin-top:12px; color:#c3d1eb; font-size:13px; }
-  #fade-in { position:fixed; inset:0; z-index:999; background:#000; pointer-events:none;
-    animation:fade-from-black 1.2s ease-out forwards; }
-  @keyframes fade-from-black { from { opacity:1; } to { opacity:0; visibility:hidden; } }
-  @media(max-width:520px) { body { padding:10px; } .footer { align-items:flex-start; } }
+  #loading-screen { position:fixed; inset:0; z-index:1000; background:#000; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  #loading-screen.hidden { display:none; }
+  #loading-screen.fading { opacity:0; transition:opacity .4s ease; }
+  .loading-line { color:#cfe3ff; font-size:clamp(16px, 2.2vw, 22px); letter-spacing:.04em; white-space:pre; }
+  #loading-bar { color:#8fd0ff; }
+  @media(max-width:520px) { body { padding:10px; } }
 </style>
 </head>
 <body>
-<div id="fade-in" aria-hidden="true"></div>
+<div id="loading-screen">
+  <div class="loading-line" role="status" aria-label="Loading">loading...</div>
+  <div class="loading-line" id="loading-bar">[░░░░░░░░░░░░░░░░░░░░]   0%</div>
+</div>
 <main>
-  <header><div><h1>🚀 Games Website</h1><div class="sub">Nice games</div></div><div class="sub">Play free online games</div></header>
   <section class="stage">
     <canvas id="game" width="720" height="440" aria-label="Rocket Santa game"></canvas>
     <div class="hud">
@@ -153,6 +152,8 @@
         </svg>
       </template>
       <div id="start-santa" role="img" aria-label="Santa walking in"></div>
+      <div class="tut-text" id="tut-move"><kbd>◀</kbd><kbd>▶</kbd> to move</div>
+      <div class="tut-text" id="tut-jump"><kbd>␣</kbd> to jump</div>
       <img id="start-celebrate" src="sprites/jc-main.webp" alt="Santa celebrating">
       <div id="start-snow" class="hill-layer"><div class="hill-strip">
         <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
@@ -184,18 +185,6 @@
       <div id="power-cursor" style="position:absolute; top:0; left:0%; width:4px; height:100%; background:white; box-shadow:0 0 8px white; transform:translateX(-50%);"></div>
     </div>
   </div>
-  <div class="stats sub"><span id="speed">Speed: 0</span><span id="status">Ready for take-off!</span></div>
-  <div class="controls">
-    <div class="group">
-      <button class="steer" id="left" aria-label="Move left">◀</button>
-      <button class="steer" id="right" aria-label="Move right">▶</button>
-    </div>
-    <button class="fire" id="thrust" disabled>🔥 THRUST</button>
-  </div>
-  <div class="footer">
-    <span>Steer: ← → or A / D<br>Thrust: hold SPACE or THRUST</span>
-    <button class="launch" id="launch" disabled>LAUNCH JONATHAN</button>
-  </div>
 </main>
 <script>
 (() => {
@@ -215,12 +204,64 @@
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
   const POWER_EASE = cubicBezier(0.5, 0, 0.85, 0.7); // slow near 0, fast near 100
   let powerPhase = 0, powerDirection = 1, powerLevel = 0;
-  let boostMessage = null;
   let boostTimeout = 0;
 
-  const clouds = Array.from({length:18}, () => ({
-    x:Math.random()*W, y:Math.random()*500, scale:.5+Math.random()*.6
+  function newDrop(anywhere) {
+    return {
+      x: Math.random()*W,
+      y: anywhere ? Math.random()*H : -20-Math.random()*120,
+      len: 10+Math.random()*22,
+      speed: 12+Math.random()*10
+    };
+  }
+  const clouds = Array.from({length:60}, () => ({
+    x:Math.random()*W, y:Math.random()*500, scale:.45+Math.random()*.8,
+    threshold: Math.random()
   }));
+  const rain = Array.from({length:320}, () => newDrop(true));
+  let flash = 0, bolt = null, boltTimer = 40;
+
+  function stormLevel() {
+    return Math.min(1, .35 + .65 * (maxAltitude / 8000));
+  }
+  function spawnBolt() {
+    const segments = [];
+    let x = Math.random()*W, y = -10;
+    const endY = 120 + Math.random()*220;
+    while (y < endY) {
+      const nx = x + (Math.random()-.5)*46;
+      const ny = y + 18 + Math.random()*26;
+      segments.push([x,y,nx,ny]);
+      if (Math.random() < .18) {
+        let bx = nx, by = ny;
+        for (let i = 0, n = 2 + Math.floor(Math.random()*3); i < n; i++) {
+          const dx = (Math.random()-.5)*50, dy = 12 + Math.random()*22;
+          segments.push([bx,by,bx+dx,by+dy]);
+          bx += dx; by += dy;
+        }
+      }
+      x = nx; y = ny;
+    }
+    bolt = segments;
+  }
+  function updateStorm(dt) {
+    if (paused) return;
+    const level = stormLevel();
+    for (const drop of rain) {
+      drop.y += drop.speed*dt;
+      drop.x -= drop.speed*.35*dt;
+      if (drop.y > H+20) Object.assign(drop, newDrop(false));
+      if (drop.x < -30) drop.x += W+60;
+    }
+    boltTimer -= dt * (.6 + level*2.2);
+    if (boltTimer <= 0) {
+      spawnBolt();
+      flash = 1;
+      boltTimer = 50 + Math.random()*220;
+    }
+    if (flash > 0) flash = Math.max(0, flash - .06*dt);
+    if (flash === 0) bolt = null;
+  }
 
   // CSS-style cubic-bezier easing, evaluated with Newton-Raphson + bisection.
   function cubicBezier(x1, y1, x2, y2) {
@@ -255,7 +296,6 @@
   function updateHud() {
     $('alt').textContent = `ALTITUDE ${Math.round(maxAltitude * METRES_PER_PX)} m`;
     $('fuel').textContent = `FUEL ${Math.round(santa.fuel)}%`;
-    $('speed').textContent = `Speed: ${Math.round(Math.abs(santa.vy)*10)}`;
     
     const meter = $('power-meter');
     if (meter) {
@@ -269,10 +309,9 @@
         meter.style.display = 'none';
       }
     }
-    if (boostMessage) $('status').textContent = boostMessage;
   }
-  function drawCloud(x,y,scale) {
-    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale); ctx.fillStyle='white';
+  function drawCloud(x,y,scale,color) {
+    ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale); ctx.fillStyle=color;
     ctx.beginPath(); ctx.arc(-17,0,13,0,Math.PI*2); ctx.arc(0,-8,18,0,Math.PI*2);
     ctx.arc(19,0,13,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
@@ -287,21 +326,38 @@
     ctx.restore();
   }
   function draw() {
-    const sky=ctx.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'#52b8ed'); sky.addColorStop(1,'#e1f7ff');
+    const level = stormLevel();
+    const sky = ctx.createLinearGradient(0,0,0,H);
+    sky.addColorStop(0,'#02040a');
+    sky.addColorStop(.6,`rgb(${Math.round(10+level*10)},${Math.round(16+level*12)},${Math.round(32+level*18)})`);
+    sky.addColorStop(1,'#1b2740');
     ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
-    clouds.forEach(o => drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale));
+
+    const cloudColor = flash > .05 ? '#8794b8' : '#262f47';
+    clouds.forEach(o => {
+      if (o.threshold > level) return;
+      drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale,cloudColor);
+    });
+
+    if (bolt && flash > 0) {
+      ctx.save();
+      ctx.strokeStyle='#e8f2ff'; ctx.lineWidth=2.5;
+      ctx.shadowColor='#9ecbff'; ctx.shadowBlur=22;
+      ctx.beginPath();
+      bolt.forEach(([x1,y1,x2,y2]) => { ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); });
+      ctx.stroke(); ctx.restore();
+    }
 
     const groundScreenY=GROUND+cameraY;
     const tileX=((cameraX%W)+W)%W;
     for(let k=0;k<2;k++){
       ctx.save(); ctx.translate(k*W-tileX,0);
-      ctx.fillStyle='#8cce82'; ctx.beginPath(); ctx.moveTo(0,groundScreenY+12);
+      ctx.fillStyle='#0e1712'; ctx.beginPath(); ctx.moveTo(0,groundScreenY+12);
       ctx.quadraticCurveTo(150,groundScreenY-45,320,groundScreenY+10);
       ctx.quadraticCurveTo(510,groundScreenY-35,720,groundScreenY+8);
       ctx.lineTo(720,H); ctx.lineTo(0,H); ctx.fill();
-      ctx.fillStyle='#4b9957'; ctx.fillRect(0,groundScreenY+17,720,120);
-      ctx.fillStyle='#fff1c8'; ctx.fillRect(0,groundScreenY+14,720,4);
+      ctx.fillStyle='#13251a'; ctx.fillRect(0,groundScreenY+17,720,120);
+      ctx.fillStyle='#2a3f31'; ctx.fillRect(0,groundScreenY+14,720,4);
       ctx.restore();
     }
 
@@ -311,18 +367,36 @@
     });
     ctx.globalAlpha=1;
     drawSanta(santa.x,santa.y+cameraY);
+
+    // Heavy rain in front of the scene.
+    ctx.save();
+    ctx.strokeStyle='#a9c4e8'; ctx.lineWidth=1.4; ctx.globalAlpha=.35;
+    ctx.beginPath();
+    const drops = Math.round(180 + level*140);
+    for (let i=0;i<drops;i++) {
+      const d = rain[i];
+      ctx.moveTo(d.x, d.y);
+      ctx.lineTo(d.x + d.len*.35, d.y - d.len);
+    }
+    ctx.stroke(); ctx.restore();
+
+    // Lightning flash and a vignette to keep it oppressive.
+    if (flash > 0) {
+      ctx.fillStyle = `rgba(190,215,255,${flash*.3})`;
+      ctx.fillRect(0,0,W,H);
+    }
+    const vig = ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);
+    vig.addColorStop(0,'rgba(0,0,0,0)');
+    vig.addColorStop(1,'rgba(0,0,0,.55)');
+    ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
   }
   function finish() {
     active=false; burning=false; left=false; right=false;
     upsideDown=false; tilt=0;
     stopFlightTheme();
-    $('thrust').disabled=true;
-    $('launch').disabled=false;
-    boostMessage=null; boostTimeout=0;
+    boostTimeout=0;
     // Start the next round's power meter immediately.
     aiming=true; powerPhase=0; powerDirection=1; powerLevel=0;
-    $('status').textContent=`Flight over! Santa reached ${Math.round(maxAltitude * METRES_PER_PX)} metres.`;
-    $('launch').textContent='FLY AGAIN';
     updateHud();
     startLaunchTheme();
   }
@@ -355,8 +429,8 @@
 
     // Vertical rocket physics.
     if(burning&&santa.fuel>0) {
-      santa.vy+=(upsideDown?.55:-.55)*dt;
-      santa.fuel=Math.max(0,santa.fuel-.2*dt);
+      santa.vy+=(upsideDown?.21:-.21)*dt;
+      santa.fuel=Math.max(0,santa.fuel-.4*dt);
       if(Math.random()<.8) particles.push({
         x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+(upsideDown?-24:24),
         radius:2+Math.random()*4, life:20,
@@ -373,9 +447,7 @@
     if (boostTimeout > 0) {
       boostTimeout -= dt / 60; // dt is in frames, boostTimeout in seconds
       if (boostTimeout <= 0) {
-        boostMessage = null;
         $('boost-display').classList.add('settled');
-        if (active) $('status').textContent = 'Flying! Steer and use your rocket.';
       }
     }
 
@@ -386,7 +458,7 @@
   }
   function frame(time) {
     const dt=Math.min((time-lastTime||16.67)/16.67,2); lastTime=time;
-    update(dt); draw(); requestAnimationFrame(frame);
+    updateStorm(dt); updateScenery(dt); update(dt); draw(); requestAnimationFrame(frame);
   }
   function launch() {
     if (!started || paused || !aiming) return;
@@ -394,23 +466,18 @@
     // Capture the meter at the moment of launch: 100% is a perfect boost.
     const boostPct = Math.round(powerLevel);
     const boostMultiplier = Math.max(0, Math.min(1, powerLevel / 100));
-    const MAX_BOOST = -60;
+    const MAX_BOOST = -12;
 
     aiming = false;
     reset();
     active = true;
     santa.vy = MAX_BOOST * boostMultiplier;
 
-    boostMessage = `Launch Boost: ${boostPct}%!`;
     boostTimeout = 2.5; // seconds
     const boostEl = $('boost-display');
     boostEl.textContent = `BOOST ${boostPct}%`;
     boostEl.classList.remove('settled');
 
-    $('thrust').disabled=false;
-    $('launch').disabled=true;
-    $('status').textContent='Flying! Steer and use your rocket.';
-    $('launch').textContent='RESTART';
     updateHud();
     startFlightTheme();
   }
@@ -420,7 +487,6 @@
     stopTheme();
     if (startAnim) startAnim.stop();
     $('start-screen').classList.add('hidden');
-    $('launch').disabled = false;
     powerPhase = 0; powerDirection = 1; powerLevel = 0;
     updateHud();
     startLaunchTheme();
@@ -476,16 +542,6 @@
   function setDown(v){down=v&&active&&!paused;}
   function setLeft(v){left=v&&active&&!paused;}
   function setRight(v){right=v&&active&&!paused;}
-  function bindHold(id,setter) {
-    const el=$(id);
-    el.addEventListener('pointerdown',e=>{
-      e.preventDefault(); el.setPointerCapture(e.pointerId); setter(true);
-    });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>
-      el.addEventListener(ev,()=>setter(false)));
-  }
-  bindHold('left',setLeft); bindHold('right',setRight); bindHold('thrust',setBurn);
-  $('launch').addEventListener('click',launch);
   $('play').addEventListener('click',beginCelebration);
   $('resume').addEventListener('click',()=>setPaused(false));
   window.addEventListener('keydown', (e) => {
@@ -493,49 +549,165 @@
     if(paused) return;
     if(e.code==='Space'){e.preventDefault();
       if(!started){
-        if(!$('title-card').classList.contains('hidden')) $('start-intro').click();
-        else beginCelebration();
+        if(!$('title-card').classList.contains('hidden')) { $('start-intro').click(); return; }
+        if(tutorial.isActive()) { tutorial.jump(); return; }
+        beginCelebration();
         return;
       }
       if(aiming)launch();setBurn(true);}
-    if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();setLeft(true);}
-    if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();setRight(true);}
+    if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);}
+    if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);}
     if(e.code==='ArrowDown'){e.preventDefault();setDown(true);}
   });
   window.addEventListener('keyup',e=>{
     if(e.code==='Space')setBurn(false);
-    if(e.code==='ArrowLeft'||e.code==='KeyA')setLeft(false);
-    if(e.code==='ArrowRight'||e.code==='KeyD')setRight(false);
+    if(e.code==='ArrowLeft'||e.code==='KeyA'){setLeft(false);if(tutorial.isActive())tutorial.release('left');}
+    if(e.code==='ArrowRight'||e.code==='KeyD'){setRight(false);if(tutorial.isActive())tutorial.release('right');}
     if(e.code==='ArrowDown')setDown(false);
   });
-  window.addEventListener('blur',()=>{burning=false;left=false;right=false;down=false;setPaused(true);});
-  // Intro: Santa walks in from the left and keeps walking on the spot.
+  window.addEventListener('blur',()=>{
+    burning=false;left=false;right=false;down=false;
+    if(tutorial.isActive()){tutorial.release('left');tutorial.release('right');}
+    setPaused(true);
+  });
+  // Start-screen tutorial: walk in, then teach moving and jumping.
   let startAnim = null;
+  const tutorial = (() => {
+    const walker = $('start-santa'), playBtn = $('play'), screen = $('start-screen');
+    const moveText = $('tut-move'), jumpText = $('tut-jump');
+    const SHEETS = {
+      idle: { url:'sprites/jc-idle.png', cols:4, rows:4, frames:16, ms:120 },
+      walk: { url:'sprites/jc-walk.png', cols:4, rows:4, frames:16, ms:75 },
+      jump: { url:'sprites/jc-jump.png', cols:4, rows:4, frames:16, ms:35 },
+    };
+    const held = { left:false, right:false };
+    let active = false, arrived = false, triedLeft = false, triedRight = false, moveDone = false;
+    let dir = 0, lastDir = 1, jumping = false, jumped = false, jumpAnim = null, jumpFacing = 1;
+    let charTimer = null, charCfg = null, charFrame = 0, swapTimer = null, arriveTimer = null;
+
+    function setChar(name) {
+      const cfg = SHEETS[name];
+      if (charCfg === cfg) return;
+      charCfg = cfg;
+      clearInterval(charTimer);
+      walker.style.backgroundImage = `url(${cfg.url})`;
+      walker.style.backgroundSize = `${cfg.cols*100}% ${cfg.rows*100}%`;
+      charFrame = 0;
+      const apply = () => {
+        const col = charFrame % cfg.cols, row = Math.floor(charFrame / cfg.cols);
+        walker.style.backgroundPosition = `${col*100/(cfg.cols-1)}% ${row*100/(cfg.rows-1)}%`;
+      };
+      apply();
+      charTimer = setInterval(() => { charFrame = (charFrame+1) % cfg.frames; apply(); }, cfg.ms);
+    }
+    function currentDir() {
+      if (held.right && held.left) return lastDir;
+      return held.right ? 1 : held.left ? -1 : 0;
+    }
+    function setDir(next) {
+      dir = next;
+      sceneryDir = dir;
+      if (propAnim) {
+        if (dir === 0) propAnim.pause();
+        else { propAnim.playbackRate = dir; propAnim.play(); }
+      }
+      if (!arrived) return;
+      const facing = dir !== 0 ? dir : lastDir;
+      walker.style.transform = `translateX(-50%) scaleX(${facing === -1 ? -1 : 1})`;
+      if (jumping && jumpAnim) {
+        const fx = facing === -1 ? -1 : 1;
+        if (fx !== jumpFacing) { jumpFacing = fx; jumpAnim.effect.setKeyframes(jumpFrames(fx)); }
+      } else {
+        setChar(dir === 0 ? 'idle' : 'walk');
+      }
+    }
+    function press(key) {
+      if (!arrived || held[key]) return;
+      held[key] = true;
+      lastDir = key === 'left' ? -1 : 1;
+      if (key === 'left') triedLeft = true; else triedRight = true;
+      setDir(currentDir());
+      if (triedLeft && triedRight && !moveDone) {
+        moveDone = true;
+        moveText.classList.remove('show');
+        swapTimer = setTimeout(() => jumpText.classList.add('show'), 350);
+      }
+    }
+    function release(key) {
+      if (!held[key]) return;
+      held[key] = false;
+      setDir(currentDir());
+    }
+    function jumpFrames(fx) {
+      const tf = y => `translate(-50%, ${y}px) scaleX(${fx})`;
+      return [{ transform:tf(0) }, { transform:tf(-130) }, { transform:tf(0) }];
+    }
+    function jump() {
+      if (!arrived || jumping) return;
+      jumping = true;
+      jumpText.classList.remove('show');
+      setChar('jump');
+      const facing = dir !== 0 ? dir : lastDir;
+      jumpFacing = facing === -1 ? -1 : 1;
+      jumpAnim = walker.animate(jumpFrames(jumpFacing), { duration:560, easing:'ease-out' });
+      jumpAnim.onfinish = () => {
+        jumping = false;
+        jumpAnim = null;
+        setChar(dir === 0 ? 'idle' : 'walk');
+        if (moveDone && !jumped) {
+          jumped = true;
+          playBtn.disabled = false;
+          playBtn.classList.add('visible');
+        }
+      };
+    }
+    return {
+      isActive: () => active,
+      press, release, jump,
+      start() {
+        if (active) return;
+        active = true;
+        sceneryDir = 1; // the world scrolls while he walks in
+        setChar('walk');
+        requestAnimationFrame(() => walker.classList.add('arrived'));
+        arriveTimer = setTimeout(() => {
+          arrived = true;
+          setDir(0); // idle, and the background stops moving
+          moveText.classList.add('show');
+        }, 1750);
+      },
+      stop() {
+        active = false;
+        clearInterval(charTimer); clearTimeout(swapTimer); clearTimeout(arriveTimer);
+        setDir(0);
+      }
+    };
+  })();
   function startIntro() {
-    if (startAnim) return;
-    const walker = $('start-santa'), playBtn = $('play');
-    const WALK = { cols:4, rows:4, frames:16, ms:75 };
-    let timer = null, frame = 0;
-    const setFrame = (cfg, i) => {
-      const col = i % cfg.cols, row = Math.floor(i / cfg.cols);
-      walker.style.backgroundPosition = `${col*100/(cfg.cols-1)}% ${row*100/(cfg.rows-1)}%`;
-    };
-    const cycle = (cfg) => {
-      clearInterval(timer);
-      frame = 0; setFrame(cfg, frame);
-      timer = setInterval(() => { frame = (frame + 1) % cfg.frames; setFrame(cfg, frame); }, cfg.ms);
-    };
-    cycle(WALK);
-    requestAnimationFrame(() => walker.classList.add('arrived'));
-    const arriveTimer = setTimeout(() => {
-      playBtn.disabled = false;
-      playBtn.classList.add('visible');
-    }, 1750);
-    startAnim = { stop() { clearInterval(timer); clearTimeout(arriveTimer); } };
+    if (tutorial.isActive()) return;
+    tutorial.start();
+    startAnim = tutorial;
   }
   // Seamless scenery loops and the intro theme.
   document.querySelectorAll('.hill-strip').forEach(strip =>
     strip.appendChild(strip.firstElementChild.cloneNode(true)));
+  // Hills/snow scroll via JS so a direction change never jumps.
+  let sceneryDir = 0;
+  const hillLayers = [
+    { strip: document.querySelector('#start-hills-far .hill-strip'), seconds: 70 },
+    { strip: document.querySelector('#start-hills-near .hill-strip'), seconds: 40 },
+    { strip: document.querySelector('#start-snow .hill-strip'), seconds: 24 },
+  ].map(layer => ({ ...layer, offset: 0 }));
+  function updateScenery(dt) {
+    if (!sceneryDir || started || paused) return;
+    for (const layer of hillLayers) {
+      const width = layer.strip.parentElement.clientWidth;
+      layer.offset -= sceneryDir * (width / layer.seconds / 60) * dt;
+      while (layer.offset <= -width) layer.offset += width;
+      while (layer.offset > 0) layer.offset -= width;
+      layer.strip.style.transform = `translateX(${layer.offset}px)`;
+    }
+  }
 
   // One random prop crosses the start screen at a time, then a short gap.
   const propHost = $('start-props');
@@ -553,9 +725,14 @@
     const duration = distance / (propHost.clientWidth / 10) * 1000; // ~10s to cross
     propAnim = el.animate(
       [{ transform: 'translateX(0)' }, { transform: `translateX(-${distance}px)` }],
-      { duration, easing: 'linear' }
+      { duration, easing: 'linear', fill: 'both' }
     );
-    propAnim.onfinish = () => { el.remove(); setTimeout(spawnProp, 2000); };
+    if (sceneryDir === 0) propAnim.pause();
+    else propAnim.playbackRate = sceneryDir;
+    propAnim.onfinish = () => {
+      el.remove();
+      setTimeout(spawnProp, 2000);
+    };
   }
   setTimeout(spawnProp, 1000);
 
@@ -635,6 +812,83 @@
       }
     }, 40);
   }
+
+  // Preload all game assets behind the loading screen, then reveal the menu.
+  const preloadAssets = [
+    { url: 'start-screen.png', type: 'image' },
+    { url: 'sprites/jc-main.webp', type: 'image' },
+    { url: 'sprites/jc-walk.png', type: 'image' },
+    { url: 'sprites/jc-jump.png', type: 'image' },
+    { url: 'sprites/jc-idle.png', type: 'image' },
+    { url: 'santa-sprite.png', type: 'image' },
+    { url: 'music/intro-theme.mp3', type: 'audio' },
+    { url: 'music/launch-theme.wav', type: 'audio', track: launchTrack },
+    { url: 'music/flight-theme.mp3', type: 'audio', track: flightTrack },
+  ];
+  function setLoadingProgress(fraction) {
+    const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
+    const cells = 20, filled = Math.round(pct / 100 * cells);
+    $('loading-bar').textContent = `[${'█'.repeat(filled)}${'░'.repeat(cells - filled)}] ${String(pct).padStart(3)}%`;
+  }
+  async function fetchWithProgress(url, onBytes) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.body) { const buf = await res.arrayBuffer(); onBytes(buf.byteLength); return buf; }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      onBytes(received);
+    }
+    const out = new Uint8Array(received);
+    let offset = 0;
+    for (const chunk of chunks) { out.set(chunk, offset); offset += chunk.length; }
+    return out.buffer;
+  }
+  async function preloadGameAssets() {
+    const sizes = await Promise.all(preloadAssets.map(asset =>
+      fetch(asset.url, { method: 'HEAD' })
+        .then(res => (res.ok ? Number(res.headers.get('Content-Length')) || 0 : 0))
+        .catch(() => 0)));
+    const total = sizes.reduce((sum, n) => sum + n, 0);
+    let loaded = 0;
+    for (let i = 0; i < preloadAssets.length; i++) {
+      const asset = preloadAssets[i];
+      let last = 0;
+      try {
+        const data = await fetchWithProgress(asset.url, received => {
+          loaded += received - last;
+          last = received;
+          if (total) setLoadingProgress(loaded / total);
+        });
+        if (asset.type === 'image') {
+          await new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = asset.url;
+          });
+        } else if (asset.track) {
+          asset.track.buffer = await getAudioCtx().decodeAudioData(data);
+          asset.track.loading = Promise.resolve(asset.track.buffer);
+        }
+      } catch (err) {
+        console.warn('Could not preload', asset.url, err);
+      }
+      if (!total) setLoadingProgress((i + 1) / preloadAssets.length);
+    }
+    setLoadingProgress(1);
+    setTimeout(() => {
+      const screen = $('loading-screen');
+      screen.classList.add('fading');
+      setTimeout(() => screen.classList.add('hidden'), 400);
+    }, 250);
+  }
+  preloadGameAssets();
 
   reset(); requestAnimationFrame(frame);
 })();
