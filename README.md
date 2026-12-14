@@ -1,6 +1,10 @@
 # 🚀 Space flying christmas man
 
-Single-file HTML5 canvas game — no build tools, no dependencies. Just open `index.html` in a browser. Labeled **Prototype 02.5: Steering update (missing horizontal velocity)**.
+Single-file HTML5 canvas game — no build tools, no dependencies. Serve the folder over HTTP with `./serve.sh` and open http://localhost:8000/ (`file://` is not supported). Labeled **Prototype 02.5: Steering update (missing horizontal velocity)**.
+
+## OMG
+
+Add WebLLM to chat with Jonathan Christmas!!!
 
 ## Gameplay
 
@@ -13,7 +17,7 @@ Single-file HTML5 canvas game — no build tools, no dependencies. Just open `in
 
 ## Code structure
 
-One IIFE, ~150 lines, in `rocket_santa_steering.html`:
+One IIFE in `index.html`:
 
 | Function | Role |
 |---|---|
@@ -26,5 +30,5 @@ One IIFE, ~150 lines, in `rocket_santa_steering.html`:
 
 - **No scoring tiers / win goals** — just "reached X metres", no target (e.g., reach a cloud, deliver presents).
 - **No difficulty or lose condition** other than landing — a flight can last forever on fuel.
-- **No sound, no pause, no best-score persistence.**
+- **No best-score persistence.**
 - Fuel never regenerates; landing ends the flight and restarts instantly.
