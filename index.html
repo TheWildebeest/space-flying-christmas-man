@@ -91,6 +91,22 @@
     border:1px solid #52668e; }
   .pause-card h2 { margin:0 0 16px; font-size:clamp(24px,5vw,34px); letter-spacing:1px; }
   #resume { background:#ffd166; color:#253047; font-size:18px; padding:14px 26px; }
+  #shop-screen { position:absolute; inset:0; z-index:6; display:flex; align-items:center; justify-content:center;
+    background:#0d1730aa; }
+  #shop-screen.hidden { display:none; }
+  .shop-panel { background:#17345cf2; border:1px solid #52668e; border-radius:16px; padding:20px 24px;
+    text-align:center; color:#e8f0ff; }
+  .shop-panel h2 { margin:0 0 14px; }
+  .upgrade-grid { display:grid; grid-template-columns:repeat(2, minmax(150px, 1fr)); gap:12px; }
+  .upgrade { display:flex; flex-direction:column; gap:4px; align-items:flex-start; text-align:left;
+    background:#22314d; color:#e8f0ff; border:2px solid transparent; border-radius:12px;
+    padding:12px 14px; cursor:pointer; }
+  .upgrade.selected { border-color:#ffd166; background:#2d4066; }
+  .upgrade-name { font-size:17px; }
+  .upgrade-desc { font-size:12px; font-weight:400; color:#b9c9e8; }
+  .shop-hint { margin:14px 0 0; color:#b9c9e8; font-size:13px; }
+  #game-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none;
+    transition:opacity .35s ease; z-index:7; }
   button { border:0; border-radius:11px; padding:12px 16px; font:800 16px system-ui; cursor:pointer; touch-action:none; user-select:none; }
   button:disabled { opacity:.4; cursor:default; }
   #loading-screen { position:fixed; inset:0; z-index:1000; background:#000; display:flex; flex-direction:column;
@@ -117,7 +133,7 @@
 <main>
   <section class="stage">
     <canvas id="game" width="720" height="440" aria-label="Rocket Santa game"></canvas>
-    <div class="hud">
+    <div class="hud" id="hud">
       <span id="alt">ALTITUDE 0 m</span>
       <div class="hud-col"><span id="fuel">FUEL 100%</span><span id="boost-display"></span></div>
     </div>
@@ -200,6 +216,23 @@
         <button id="resume">▶ CONTINUE</button>
       </div>
     </div>
+    <div id="shop-screen" class="hidden">
+      <div class="shop-panel">
+        <h2>Upgrades</h2>
+        <div class="upgrade-grid">
+          <button class="upgrade selected" data-level="0">
+            <span class="upgrade-name">Snow</span>
+            <span class="upgrade-desc">Calm snowy skies</span>
+          </button>
+          <button class="upgrade" data-level="1">
+            <span class="upgrade-name">Storm</span>
+            <span class="upgrade-desc">Lightning and heavy rain</span>
+          </button>
+        </div>
+        <p class="shop-hint">→ to leave</p>
+      </div>
+    </div>
+    <div id="game-fade"></div>
   </section>
   <div class="power-meter-container" id="power-meter" style="margin-top:10px; padding:10px; background:#17345c66; border-radius:12px; border:1px solid #52668e; display:flex; flex-direction:column; align-items:center;">
     <div style="display:flex; justify-content:space-between; width:100%; margin-bottom:5px; font-weight:800; font-size:12px;">
@@ -220,16 +253,26 @@
     !!(window.process && window.process.versions && window.process.versions.electron);
   const canvas = $('game'), ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, GROUND = 365;
-  // Santa sprite sheet: 4 frames of 64x120 (idle, then 3 thrust frames).
-  const santaSheet = new Image();
-  santaSheet.src = 'santa-sprite.png';
-  const SANTA_FRAME_W = 64, SANTA_FRAME_H = 120;
-  const SANTA_ORIGIN_X = 32, SANTA_ORIGIN_Y = 56;
-  // Altitude scale: Santa's sprite spans 78 px in drawSanta (hat pom-pom y=-51 to boot soles y=27).
+  // Altitude scale: the character is ~78 px tall on the canvas, assumed to be 1.8 m.
   const SANTA_HEIGHT_PX = 78, SANTA_HEIGHT_M = 1.8;
   const METRES_PER_PX = SANTA_HEIGHT_M / SANTA_HEIGHT_PX;
   let santa, active = false, gameStarted = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, upsideDown = false, tilt = 0, vx = 0;
   let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [];
+  // ---- Levels, scenes and the hub character ----
+  const LEVELS = [
+    { id:'snow',  name:'Snow',  storm:false },
+    { id:'storm', name:'Storm', storm:true },
+  ];
+  let levelIndex = 0;
+  let scene = 'flight';       // flight | intro | hub | launcher | shop
+  let transitioning = false;
+  const player = { x: W/2, facing: 1, walking: false, jumpH: 0, jumpV: 0 };
+  const PLATFORM_X = 600, SHOP_DOOR_X = 140;
+  const snowFlakes = Array.from({length:140}, () => ({
+    x: Math.random()*W, y: Math.random()*H, r: .8+Math.random()*2.2,
+    speed: 1+Math.random()*1.8, drift: (Math.random()-.5)*.8
+  }));
+  const isStormLevel = () => LEVELS[levelIndex].storm;
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
   const POWER_EASE = cubicBezier(0.5, 0, 0.85, 0.7); // slow near 0, fast near 100
   let powerPhase = 0, powerDirection = 1, powerLevel = 0;
@@ -250,7 +293,7 @@
   const rain = Array.from({length:320}, () => newDrop(true));
   let flash = 0, bolt = null, boltTimer = 40;
 
-  function stormLevel() {
+  function stormIntensity() {
     return Math.min(1, .35 + .65 * (maxAltitude / 8000));
   }
   function spawnBolt() {
@@ -275,7 +318,18 @@
   }
   function updateStorm(dt) {
     if (paused) return;
-    const level = stormLevel();
+    const level = stormIntensity();
+    if (!isStormLevel()) {
+      // Snow level: gentle snowfall instead of the storm.
+      for (const flake of snowFlakes) {
+        flake.y += flake.speed*dt;
+        flake.x += flake.drift*dt;
+        if (flake.y > H+4) { flake.y = -4; flake.x = Math.random()*W; }
+        if (flake.x < -4) flake.x += W+8; else if (flake.x > W+4) flake.x -= W+8;
+      }
+      flash = 0; bolt = null;
+      return;
+    }
     for (const drop of rain) {
       drop.y += drop.speed*dt;
       drop.x -= drop.speed*.35*dt;
@@ -323,6 +377,7 @@
     updateHud();
   }
   function updateHud() {
+    $('hud').style.display = scene === 'flight' ? 'flex' : 'none';
     $('alt').textContent = `ALTITUDE ${Math.round(maxAltitude * METRES_PER_PX)} m`;
     $('fuel').textContent = `FUEL ${Math.round(santa.fuel)}%`;
     
@@ -345,101 +400,365 @@
     ctx.arc(19,0,13,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
   function drawSanta(x,y) {
-    if(!santaSheet.complete || !santaSheet.naturalWidth) return;
+    // Flight uses the jump sheet for now, until dedicated launch/flight art exists.
+    const sheet = charSheets.jump;
+    if(!sheet.img.complete || !sheet.img.naturalWidth) return;
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
     if (upsideDown) ctx.scale(1,-1);
-    let frame = 0;
-    if(active && burning && santa.fuel>0) frame = 1 + Math.floor(performance.now()/60) % 3;
-    ctx.drawImage(santaSheet, frame*SANTA_FRAME_W, 0, SANTA_FRAME_W, SANTA_FRAME_H,
-      -SANTA_ORIGIN_X, -SANTA_ORIGIN_Y, SANTA_FRAME_W, SANTA_FRAME_H);
+    const fw = sheet.img.naturalWidth / sheet.cols, fh = sheet.img.naturalHeight / sheet.rows;
+    const f = Math.floor(performance.now() / sheet.ms) % sheet.frames;
+    const col = f % sheet.cols, row = Math.floor(f / sheet.cols);
+    const size = 86;
+    ctx.drawImage(sheet.img, col*fw, row*fh, fw, fh, -size/2, -56, size, size);
     ctx.restore();
   }
-  function draw() {
-    const level = stormLevel();
-    const sky = ctx.createLinearGradient(0,0,0,H);
-    sky.addColorStop(0,'#02040a');
-    sky.addColorStop(.6,`rgb(${Math.round(10+level*10)},${Math.round(16+level*12)},${Math.round(32+level*18)})`);
-    sky.addColorStop(1,'#1b2740');
-    ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
-
-    const cloudColor = flash > .05 ? '#8794b8' : '#262f47';
-    clouds.forEach(o => {
-      if (o.threshold > level) return;
-      drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale,cloudColor);
-    });
-
-    if (bolt && flash > 0) {
-      ctx.save();
-      ctx.strokeStyle='#e8f2ff'; ctx.lineWidth=2.5;
-      ctx.shadowColor='#9ecbff'; ctx.shadowBlur=22;
-      ctx.beginPath();
-      bolt.forEach(([x1,y1,x2,y2]) => { ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); });
-      ctx.stroke(); ctx.restore();
+  function drawSkyAndClouds() {
+    const level = stormIntensity();
+    if (isStormLevel()) {
+      const sky = ctx.createLinearGradient(0,0,0,H);
+      sky.addColorStop(0,'#02040a');
+      sky.addColorStop(.6,`rgb(${Math.round(10+level*10)},${Math.round(16+level*12)},${Math.round(32+level*18)})`);
+      sky.addColorStop(1,'#1b2740');
+      ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+      const cloudColor = flash > .05 ? '#8794b8' : '#262f47';
+      clouds.forEach(o => {
+        if (o.threshold > level) return;
+        drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale,cloudColor);
+      });
+      if (bolt && flash > 0) {
+        ctx.save();
+        ctx.strokeStyle='#e8f2ff'; ctx.lineWidth=2.5;
+        ctx.shadowColor='#9ecbff'; ctx.shadowBlur=22;
+        ctx.beginPath();
+        bolt.forEach(([x1,y1,x2,y2]) => { ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); });
+        ctx.stroke(); ctx.restore();
+      }
+    } else {
+      const sky = ctx.createLinearGradient(0,0,0,H);
+      sky.addColorStop(0,'#1c2c4a');
+      sky.addColorStop(.55,'#4f6f95');
+      sky.addColorStop(1,'#c9dcee');
+      ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+      clouds.forEach(o => {
+        if (o.threshold > .55) return;
+        drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale,'#eaf2fb');
+      });
     }
-
+  }
+  function drawGroundStrip() {
     const groundScreenY=GROUND+cameraY;
     const tileX=((cameraX%W)+W)%W;
+    const storm = isStormLevel();
     for(let k=0;k<2;k++){
       ctx.save(); ctx.translate(k*W-tileX,0);
-      ctx.fillStyle='#0e1712'; ctx.beginPath(); ctx.moveTo(0,groundScreenY+12);
+      ctx.fillStyle = storm ? '#0e1712' : '#eef5ff';
+      ctx.beginPath(); ctx.moveTo(0,groundScreenY+12);
       ctx.quadraticCurveTo(150,groundScreenY-45,320,groundScreenY+10);
       ctx.quadraticCurveTo(510,groundScreenY-35,720,groundScreenY+8);
       ctx.lineTo(720,H); ctx.lineTo(0,H); ctx.fill();
-      ctx.fillStyle='#13251a'; ctx.fillRect(0,groundScreenY+17,720,120);
-      ctx.fillStyle='#2a3f31'; ctx.fillRect(0,groundScreenY+14,720,4);
+      ctx.fillStyle = storm ? '#13251a' : '#c6d8e8';
+      ctx.fillRect(0,groundScreenY+17,720,120);
+      ctx.fillStyle = storm ? '#2a3f31' : '#ffffff';
+      ctx.fillRect(0,groundScreenY+14,720,4);
       ctx.restore();
     }
+  }
+  function drawWeatherFront() {
+    const level = stormIntensity();
+    if (isStormLevel()) {
+      ctx.save();
+      ctx.strokeStyle='#a9c4e8'; ctx.lineWidth=1.4; ctx.globalAlpha=.35;
+      ctx.beginPath();
+      const drops = Math.round(180 + level*140);
+      for (let i=0;i<drops;i++) {
+        const d = rain[i];
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(d.x + d.len*.35, d.y - d.len);
+      }
+      ctx.stroke(); ctx.restore();
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(190,215,255,${flash*.3})`;
+        ctx.fillRect(0,0,W,H);
+      }
+    } else {
+      ctx.save();
+      ctx.fillStyle = '#ffffff';
+      for (const flake of snowFlakes) {
+        ctx.globalAlpha = .5 + flake.r*.15;
+        ctx.beginPath(); ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  function drawVignette(strength = .55) {
+    const vig = ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);
+    vig.addColorStop(0,'rgba(0,0,0,0)');
+    vig.addColorStop(1,`rgba(0,0,0,${strength})`);
+    ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
+  }
 
+  function drawFlight() {
+    drawSkyAndClouds();
+    drawGroundStrip();
     particles.forEach(p => {
       ctx.globalAlpha=Math.max(0,p.life/25); ctx.fillStyle=p.color;
       ctx.beginPath(); ctx.arc(p.x,p.y,p.radius,0,Math.PI*2); ctx.fill();
     });
     ctx.globalAlpha=1;
     drawSanta(santa.x,santa.y+cameraY);
+    drawWeatherFront();
+    drawVignette();
+  }
+  function draw() {
+    if (scene === 'intro' || scene === 'hub') drawHub();
+    else if (scene === 'launcher') drawLauncherView();
+    else if (scene === 'shop') drawShopInterior();
+    else drawFlight();
+  }
 
-    // Heavy rain in front of the scene.
+  // ---------- Hub, launcher and shop ----------
+  const charSheets = {
+    walk: { img:new Image(), cols:4, rows:4, frames:16, ms:75 },
+    idle: { img:new Image(), cols:4, rows:4, frames:16, ms:120 },
+    jump: { img:new Image(), cols:4, rows:4, frames:16, ms:35 },
+  };
+  charSheets.walk.img.src = 'sprites/jc-walk.png';
+  charSheets.idle.img.src = 'sprites/jc-idle.png';
+  charSheets.jump.img.src = 'sprites/jc-jump.png';
+
+  function drawPlayer(size = 86, x = player.x, facing = player.facing, jumpH = player.jumpH, walking = player.walking) {
+    const state = jumpH > 0 ? 'jump' : walking ? 'walk' : 'idle';
+    const sheet = charSheets[state];
+    if (!sheet.img.complete || !sheet.img.naturalWidth) return;
+    const fw = sheet.img.naturalWidth / sheet.cols, fh = sheet.img.naturalHeight / sheet.rows;
+    const f = Math.floor(performance.now() / sheet.ms) % sheet.frames;
+    const col = f % sheet.cols, row = Math.floor(f / sheet.cols);
     ctx.save();
-    ctx.strokeStyle='#a9c4e8'; ctx.lineWidth=1.4; ctx.globalAlpha=.35;
-    ctx.beginPath();
-    const drops = Math.round(180 + level*140);
-    for (let i=0;i<drops;i++) {
-      const d = rain[i];
-      ctx.moveTo(d.x, d.y);
-      ctx.lineTo(d.x + d.len*.35, d.y - d.len);
-    }
-    ctx.stroke(); ctx.restore();
+    ctx.translate(x, GROUND - jumpH + 2);
+    ctx.scale(facing === -1 ? -1 : 1, 1);
+    ctx.drawImage(sheet.img, col*fw, row*fh, fw, fh, -size/2, -size, size, size);
+    ctx.restore();
+  }
 
-    // Lightning flash and a vignette to keep it oppressive.
-    if (flash > 0) {
-      ctx.fillStyle = `rgba(190,215,255,${flash*.3})`;
-      ctx.fillRect(0,0,W,H);
+  function drawShopBuilding() {
+    const x = 48, w = 150, h = 132, top = GROUND - h;
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(x, top, w, h);
+    ctx.fillStyle = '#2f2015'; ctx.fillRect(x, top, 6, h); ctx.fillRect(x+w-6, top, 6, h);
+    ctx.fillStyle = '#3a2718';
+    ctx.beginPath(); ctx.moveTo(x-14, top); ctx.lineTo(x+w/2, top-42); ctx.lineTo(x+w+14, top); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#eef5ff';
+    ctx.beginPath(); ctx.moveTo(x-14, top); ctx.lineTo(x+w/2, top-42); ctx.lineTo(x+w+14, top);
+    ctx.lineTo(x+w+6, top+6); ctx.lineTo(x+w/2, top-34); ctx.lineTo(x-6, top+6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(x+58, top+72, 36, 60);
+    ctx.fillStyle = '#c8a24a'; ctx.fillRect(x+86, top+102, 4, 4);
+    ctx.fillStyle = '#ffd98a'; ctx.fillRect(x+18, top+74, 30, 26);
+    ctx.strokeStyle = '#2f2015'; ctx.lineWidth = 3; ctx.strokeRect(x+18, top+74, 30, 26);
+    ctx.fillStyle = '#7a4a26'; ctx.fillRect(x+40, top+34, 70, 22);
+    ctx.fillStyle = '#ffefc9'; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('SHOP', x+75, top+50);
+    ctx.textAlign = 'start';
+  }
+
+  function drawLauncherModule() {
+    const top = GROUND - 46;
+    ctx.fillStyle = '#3a4a66';
+    ctx.fillRect(PLATFORM_X-54, top, 12, GROUND-top);
+    ctx.fillRect(PLATFORM_X+42, top, 12, GROUND-top);
+    ctx.fillStyle = '#52668e'; ctx.fillRect(PLATFORM_X-70, top-8, 140, 12);
+    ctx.fillStyle = '#8fa6c8'; ctx.fillRect(PLATFORM_X-70, top-8, 140, 4);
+    ctx.fillStyle = '#ffd166';
+    for (let i = 0; i < 4; i++) ctx.fillRect(PLATFORM_X-56+i*30, top+6, 14, 4);
+    ctx.fillStyle = '#2b3a55'; ctx.fillRect(PLATFORM_X+34, top-44, 32, 36);
+    ctx.fillStyle = Math.floor(performance.now()/500) % 2 ? '#6fe0a3' : '#2f6b4d';
+    ctx.beginPath(); ctx.arc(PLATFORM_X+50, top-26, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = Math.floor(performance.now()/400) % 2 ? '#f36b50' : '#5a2a24';
+    ctx.beginPath(); ctx.arc(PLATFORM_X-56, top-18, 4, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#dfe9ff'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('LAUNCH', PLATFORM_X, top+34);
+    ctx.textAlign = 'start';
+  }
+
+  function drawHub() {
+    drawSkyAndClouds();
+    drawGroundStrip();
+    drawShopBuilding();
+    drawLauncherModule();
+    drawPlayer(86);
+    drawWeatherFront();
+    drawVignette(isStormLevel() ? .5 : .28);
+  }
+
+  function drawLauncherView() {
+    drawSkyAndClouds();
+    drawGroundStrip();
+    const cx = W/2, by = GROUND - 8;
+    ctx.fillStyle = '#3a4a66'; ctx.fillRect(cx-170, by, 340, 16);
+    ctx.fillStyle = '#52668e'; ctx.fillRect(cx-180, by-12, 360, 14);
+    ctx.fillStyle = '#8fa6c8'; ctx.fillRect(cx-180, by-12, 360, 5);
+    const rx = cx + 80;
+    ctx.fillStyle = '#e9eef8';
+    ctx.beginPath();
+    ctx.moveTo(rx-30, by-12); ctx.lineTo(rx-30, by-182);
+    ctx.quadraticCurveTo(rx, by-262, rx+30, by-182);
+    ctx.lineTo(rx+30, by-12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d62828';
+    ctx.beginPath();
+    ctx.moveTo(rx-30, by-182); ctx.quadraticCurveTo(rx, by-262, rx+30, by-182);
+    ctx.quadraticCurveTo(rx, by-214, rx-30, by-182); ctx.fill();
+    ctx.fillStyle = '#8fd0ff'; ctx.beginPath(); ctx.arc(rx, by-130, 16, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#52668e'; ctx.lineWidth = 4; ctx.stroke();
+    ctx.fillStyle = '#d62828';
+    ctx.beginPath(); ctx.moveTo(rx-30, by-40); ctx.lineTo(rx-56, by-8); ctx.lineTo(rx-30, by-8); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(rx+30, by-40); ctx.lineTo(rx+56, by-8); ctx.lineTo(rx+30, by-8); ctx.fill();
+    ctx.fillStyle = '#3a4a66'; ctx.fillRect(rx-14, by-12, 28, 12);
+    ctx.fillStyle = '#2b3a55'; ctx.fillRect(cx-134, by-220, 18, 220);
+    for (let y = by-208; y < by-20; y += 28) ctx.fillRect(cx-134, y, 54, 4);
+    ctx.fillStyle = Math.floor(performance.now()/500) % 2 ? '#f36b50' : '#5a2a24';
+    ctx.beginPath(); ctx.arc(cx-125, by-224, 5, 0, Math.PI*2); ctx.fill();
+    drawPlayer(130, cx-96, 1, 0, false);
+    drawWeatherFront();
+    drawVignette(.5);
+  }
+
+  function drawShopInterior() {
+    ctx.fillStyle = '#241610'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#3a2416'; ctx.fillRect(0,0,W,GROUND);
+    ctx.fillStyle = '#4a2f1c'; ctx.fillRect(0,GROUND,W,H-GROUND);
+    ctx.fillStyle = '#2f1d11';
+    for (let i = 0; i < W; i += 40) ctx.fillRect(i, GROUND, 2, H-GROUND);
+    for (let r = 0; r < 3; r++) {
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(50, 150+r*70, 240, 10);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = ['#6fb7ff','#ffd166','#f36b50','#7be0a3'][(i+r)%4];
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(70+i*55, 122+r*70, 24, 28, 4);
+        else ctx.rect(70+i*55, 122+r*70, 24, 28);
+        ctx.fill();
+      }
     }
-    const vig = ctx.createRadialGradient(W/2,H/2,H*.35,W/2,H/2,H*.85);
-    vig.addColorStop(0,'rgba(0,0,0,0)');
-    vig.addColorStop(1,'rgba(0,0,0,.55)');
-    ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle = '#5a3a20'; ctx.fillRect(470, 300, 200, 20);
+    ctx.fillStyle = '#3a2416'; ctx.fillRect(480, 320, 180, 60);
+    const g = ctx.createRadialGradient(W/2, 60, 10, W/2, 60, 280);
+    g.addColorStop(0,'rgba(255,214,140,.35)'); g.addColorStop(1,'rgba(255,214,140,0)');
+    ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+    drawPlayer(86, 90, 1, 0, false);
+  }
+
+  function fadeTo(fn) {
+    if (transitioning) return;
+    transitioning = true;
+    const f = $('game-fade');
+    f.style.opacity = 1;
+    setTimeout(() => {
+      fn();
+      f.style.opacity = 0;
+      setTimeout(() => { transitioning = false; }, 380);
+    }, 380);
+  }
+  function enterHub(walkIn) {
+    scene = walkIn ? 'intro' : 'hub';
+    player.x = walkIn ? -40 : W/2;
+    player.facing = 1; player.walking = walkIn;
+    player.jumpH = 0; player.jumpV = 0;
+    aiming = false; active = false;
+    cameraX = 0; cameraY = 0;
+    updateHud();
+  }
+  function enterShop() {
+    fadeTo(() => {
+      scene = 'shop';
+      player.walking = false;
+      $('shop-screen').classList.remove('hidden');
+      updateShopSelection();
+    });
+  }
+  function exitShop() {
+    $('shop-screen').classList.add('hidden');
+    fadeTo(() => {
+      scene = 'hub';
+      player.x = 280; player.facing = 1;
+      updateHud();
+    });
+  }
+  function enterLauncher() {
+    fadeTo(() => {
+      scene = 'launcher';
+      aiming = true;
+      powerPhase = 0; powerDirection = 1; powerLevel = 0;
+      startLaunchTheme();
+      updateHud();
+    });
+  }
+  function exitLauncher() {
+    stopLaunchTheme();
+    fadeTo(() => {
+      scene = 'hub';
+      aiming = false;
+      player.x = PLATFORM_X - 160; player.facing = -1;
+      player.jumpH = 0; player.jumpV = 0;
+      updateHud();
+    });
+  }
+  function updateShopSelection() {
+    document.querySelectorAll('.upgrade').forEach(btn => {
+      btn.classList.toggle('selected', Number(btn.dataset.level) === levelIndex);
+    });
+  }
+  function hubJump() {
+    if (scene !== 'hub' || player.jumpH > 0 || player.jumpV > 0) return;
+    player.jumpV = 11;
+  }
+  function updateHub(dt) {
+    const speed = 2.6;
+    if (scene === 'intro') {
+      player.walking = true; player.facing = 1;
+      player.x += speed*dt;
+      if (player.x >= W/2) { player.x = W/2; player.walking = false; scene = 'hub'; }
+      return;
+    }
+    const move = (right?1:0) - (left?1:0);
+    player.walking = move !== 0;
+    if (move) { player.facing = move; player.x += move*speed*dt; }
+    player.x = Math.max(40, Math.min(W-40, player.x));
+    if (player.jumpV || player.jumpH) {
+      player.jumpH += player.jumpV*dt;
+      player.jumpV -= .7*dt;
+      if (player.jumpH <= 0) { player.jumpH = 0; player.jumpV = 0; }
+    }
+    if (player.x <= SHOP_DOOR_X) { enterShop(); return; }
+    if (player.jumpH > 30 && Math.abs(player.x - PLATFORM_X) < 70) { enterLauncher(); return; }
+  }
+  function updateLauncher(dt) {
+    if (left) { exitLauncher(); return; }
+    if (!aiming) return;
+    powerPhase += powerDirection * dt / (60 * POWER_SWEEP_SECONDS);
+    if (powerPhase >= 1) { powerPhase = 1; powerDirection = -1; }
+    else if (powerPhase <= 0) { powerPhase = 0; powerDirection = 1; }
+    powerLevel = POWER_EASE(powerPhase) * 100;
+    updateHud();
+  }
+  function updateShop() {
+    if (right) exitShop();
   }
   function finish() {
     active=false; burning=false; left=false; right=false;
     upsideDown=false; tilt=0;
     stopFlightTheme();
     boostTimeout=0;
-    // Start the next round's power meter immediately.
-    aiming=true; powerPhase=0; powerDirection=1; powerLevel=0;
     updateHud();
-    startLaunchTheme();
+    fadeTo(() => {
+      scene = 'hub';
+      player.x = W/2; player.facing = 1; player.walking = false;
+      player.jumpH = 0; player.jumpV = 0;
+      aiming = false;
+      updateHud();
+    });
   }
   function update(dt) {
-    if (!gameStarted || paused) return;
-    if (aiming) {
-      // Oscillate 0 -> 100 -> 0 while the player lines up the launch.
-      powerPhase += powerDirection * dt / (60 * POWER_SWEEP_SECONDS);
-      if (powerPhase >= 1) { powerPhase = 1; powerDirection = -1; }
-      else if (powerPhase <= 0) { powerPhase = 0; powerDirection = 1; }
-      powerLevel = POWER_EASE(powerPhase) * 100;
-      updateHud();
-      return;
-    }
+    if (!gameStarted || paused || transitioning) return;
+    if (scene === 'intro' || scene === 'hub') { updateHub(dt); return; }
+    if (scene === 'shop') { updateShop(); return; }
+    if (scene === 'launcher') { updateLauncher(dt); return; }
     if(!active) return;
 
     // Rocket Santa steering: hold left or right and the rocket tilts,
@@ -500,6 +819,7 @@
     aiming = false;
     reset();
     active = true;
+    scene = 'flight';
     santa.vy = MAX_BOOST * boostMultiplier;
 
     boostTimeout = 2.5; // seconds
@@ -516,9 +836,7 @@
     stopTheme();
     if (tutorialAnim) tutorialAnim.stop();
     $('tutorial-screen').classList.add('hidden');
-    powerPhase = 0; powerDirection = 1; powerLevel = 0;
-    updateHud();
-    startLaunchTheme();
+    enterHub(true);
   }
   function spawnConfetti() {
     const host = $('tutorial-screen');
@@ -569,10 +887,17 @@
   }
   function setBurn(v){burning=v&&active&&!paused;}
   function setDown(v){down=v&&active&&!paused;}
-  function setLeft(v){left=v&&active&&!paused;}
-  function setRight(v){right=v&&active&&!paused;}
+  const canControl = () => !paused && (active || scene === 'hub' || scene === 'shop' || scene === 'launcher' || scene === 'intro');
+  function setLeft(v){left=v&&canControl();}
+  function setRight(v){right=v&&canControl();}
   $('tutorial-play').addEventListener('click',beginCelebration);
   $('resume').addEventListener('click',()=>setPaused(false));
+  document.querySelectorAll('.upgrade').forEach(btn => {
+    btn.addEventListener('click', () => {
+      levelIndex = Number(btn.dataset.level);
+      updateShopSelection();
+    });
+  });
   window.addEventListener('keydown', (e) => {
     if(e.code==='Escape'){e.preventDefault();setPaused(!paused);return;}
     if(paused) return;
@@ -585,6 +910,7 @@
         return;
       }
       e.preventDefault();
+      if(scene === 'hub'){ hubJump(); return; }
       if(aiming)launch();setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);}
     if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);}
