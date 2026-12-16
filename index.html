@@ -662,6 +662,8 @@
     player.jumpH = 0; player.jumpV = 0;
     aiming = false; active = false;
     cameraX = 0; cameraY = 0;
+    themeAllowed = true;
+    playTheme();
     updateHud();
   }
   function enterShop() {
@@ -681,6 +683,8 @@
     });
   }
   function enterLauncher() {
+    themeAllowed = false;
+    stopTheme();
     fadeTo(() => {
       scene = 'launcher';
       aiming = true;
@@ -696,6 +700,8 @@
       aiming = false;
       player.x = PLATFORM_X - 160; player.facing = -1;
       player.jumpH = 0; player.jumpV = 0;
+      themeAllowed = true;
+      playTheme();
       updateHud();
     });
   }
@@ -746,13 +752,7 @@
     stopFlightTheme();
     boostTimeout=0;
     updateHud();
-    fadeTo(() => {
-      scene = 'hub';
-      player.x = W/2; player.facing = 1; player.walking = false;
-      player.jumpH = 0; player.jumpV = 0;
-      aiming = false;
-      updateHud();
-    });
+    fadeTo(enterHub);
   }
   function update(dt) {
     if (!gameStarted || paused || transitioning) return;
@@ -833,7 +833,6 @@
   function startGame() {
     if (gameStarted) return;
     gameStarted = true;
-    stopTheme();
     if (tutorialAnim) tutorialAnim.stop();
     $('tutorial-screen').classList.add('hidden');
     enterHub(true);
@@ -868,8 +867,12 @@
     ensureNorthPole();
     $('tutorial-screen').classList.add('celebrating');
     spawnConfetti();
-    setTimeout(() => $('tutorial-screen').classList.add('fading'), 2000);
-    setTimeout(startGame, 2700);
+    // Fade to black, then reveal the hub so the flight scene never shows through.
+    setTimeout(() => { $('game-fade').style.opacity = 1; }, 2000);
+    setTimeout(() => {
+      startGame();
+      setTimeout(() => { $('game-fade').style.opacity = 0; }, 80);
+    }, 2700);
   }
   function setPaused(v) {
     if (!gameStarted) return;
@@ -1160,7 +1163,8 @@
   const stopLaunchTheme = () => stopTrack(launchTrack);
   const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !upsideDown && !paused);
   const stopFlightTheme = () => stopTrack(flightTrack);
-  const playTheme = () => { if (!gameStarted && menuTheme.paused) menuTheme.play().catch(() => {}); };
+  let themeAllowed = true;
+  const playTheme = () => { if (themeAllowed && menuTheme.paused) menuTheme.play().catch(() => {}); };
   // Autoplay may be blocked until the first gesture; the Continue click is that gesture.
   function dismissMenu() {
     $('menu-screen').classList.add('hidden');
