@@ -1,19 +1,61 @@
-# 🚀 Space flying christmas man
+# 🚀 Space Flying Christmas Man
 
-Single-file HTML5 canvas game — no build tools, no dependencies. Serve the folder over HTTP with `./serve.sh` and open http://localhost:8000/ (`file://` is not supported). Labeled **Prototype 02.5: Steering update (missing horizontal velocity)**.
+Single-file HTML5 canvas game about Jonathan Christmas riding a rocket through a thunderstorm. No build tools, no dependencies.
 
-## OMG
+## Run
 
-Add WebLLM to chat with Jonathan Christmas!!!
+```sh
+./serve.sh          # http://localhost:8000/
+./serve.sh 8080     # custom port
+```
 
-## Gameplay
+`file://` is not supported (the game fetches audio and sprite assets over HTTP). Any static server works, and that mirrors what GitHub Pages serves.
 
-- Santa is strapped to a **single rocket** on a rolling green meadow (720×440 canvas).
-- **Steering:** hold ◀ / ▶ (or ← → / A / D) to **tilt the rocket** — Santa leans into the hold, which pushes him up or settles him down. He stays over the launch pad; no horizontal movement.
-- **Thrust:** hold 🔥 THRUST (or SPACE) to fire the rocket. It burns **fuel (100%)**, so you're managing a limited budget to climb.
-- Simple vertical physics: thrust −0.55, steering ±0.4, gravity +0.12, flame particles spawn while burning.
-- Camera scrolls up as you climb; HUD tracks **altitude, fuel, and horizontal speed**.
-- Landing back down ends the flight with your max altitude score; SPACE also launches from the ready state.
+## Screens
+
+The game is a sequence of four views:
+
+| View | What it is |
+|---|---|
+| **Loading screen** | Minimal terminal-style screen (`loading...` + block progress bar) while every asset downloads and decodes. In a browser a **Continue** button then appears, whose click unlocks audio playback. |
+| **Menu screen** | The card with Jonathan Christmas's image and the **Tutorial** / **Play** buttons, rendered over the tutorial scene with the North Pole already in place. |
+| **Tutorial screen** | The scrolling winter scene: Jonathan walks in, the ◀ ▶ and ␣ prompts teach moving and jumping, and the final **PLAY** button appears. |
+| **Game** | The rocket flight itself: launch power meter, storm, HUD and the pause screen. |
+
+## How it plays
+
+1. The **loading screen** preloads every asset with a console-style progress bar, then reveals the **menu screen**.
+2. The **menu screen** appears over the **tutorial screen** scene (winter background, Molle title, intro theme). *Tutorial* starts the walk-in; *Play* skips straight to the celebration and the game.
+3. On the **tutorial screen**:
+   - Jonathan walks in; ◀ ▶ scroll the world (he walks in that direction). Releasing returns him to idle and stops the world.
+   - After trying both directions, the prompt switches to ␣ to jump.
+   - After the first jump, **PLAY** appears.
+4. **Celebration** → confetti, then the tutorial screen fades into the **game**.
+5. **Launch**: the power meter sweeps 0 → 100 → 0 with an eased curve. Press Space to launch; the value at that moment becomes the boost (0–100%).
+6. **Flight**: hold Space to burn fuel and climb, ◀ ▶ (or A/D) to steer, ↓ to settle. At the top of the arc Jonathan flips upside down and thrust only pushes downward. Landing ends the round and the meter restarts.
+
+## Controls
+
+| Input | Menu / tutorial | Game |
+|---|---|---|
+| ◀ ▶ / A D | Walk (scrolls the world) | Steer / tilt |
+| Space | Jump | Launch, then hold to thrust |
+| ↓ | — | Settle down |
+| Esc | — | Pause / resume (window blur also pauses) |
+
+## HUD
+
+Altitude (metres, calibrated to a 1.8 m Santa), fuel and the launch boost.
+
+## The storm
+
+Night sky, heavy rain, storm clouds and lightning. Intensity rises with altitude: more clouds, denser rain and more frequent bolts the higher you fly. Lightning is visual only for now.
+
+## Audio
+
+- Intro theme while the menu and tutorial screens are up (starts when Continue is clicked, which satisfies browser autoplay rules); it fades out when the game starts.
+- Launch theme loops through Web Audio while the power meter is active; it stops on launch.
+- Flight theme starts at 57.975 s on launch, loops from the beginning, and stops at the top of the arc.
 
 ## Code structure
 
@@ -21,14 +63,33 @@ One IIFE in `index.html`:
 
 | Function | Role |
 |---|---|
-| `reset()` / `launch()` | Flight state, win-condition reset |
-| `update(dt)` | Physics: rocket tilt & steering thrust, rocket fire, gravity, particles, altitude, landing detection |
-| `draw()` / `drawSanta()` / `drawCloud()` | Sky gradient, parallax clouds, hills, Santa (drawn with rects/curves) |
-| `bindHold()` | Pointer capture for touch buttons + keyboard bindings, window-blur safety |
+| `frame()` | rAF loop: storm, scenery, game update, then draw |
+| `update(dt)` | Physics: thrust, steering, gravity, fuel, particles, altitude, landing |
+| `draw()` / `drawSanta()` | Storm scene, rain, lightning, Santa sprite |
+| `updateStorm()` | Rain, lightning timing and flash |
+| `updateScenery()` | Hills, snow and props scrolling on the tutorial screen |
+| `launch()` / `finish()` / `reset()` | Round state |
+| `startTutorial()` / `tutorial` | Tutorial screen walk-in, prompts and jump |
+| `beginCelebration()` / `startGame()` | Confetti → game start |
+| `setPaused()` | Pause screen and audio suspension |
+| `preloadGameAssets()` | Loading screen and asset decode |
+| `makeTrack()` / `startTrack()` / `stopTrack()` | Web Audio themes |
+
+## Assets
+
+- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-main.webp`)
+- `music/` — intro, launch and flight themes
+- `fonts/molle.woff2` — display font for the game title
+- `tutorial-screen.png`, `favicon.png`, `santa-sprite.png` (in-game Santa)
 
 ## Known limitations
 
-- **No scoring tiers / win goals** — just "reached X metres", no target (e.g., reach a cloud, deliver presents).
-- **No difficulty or lose condition** other than landing — a flight can last forever on fuel.
-- **No best-score persistence.**
-- Fuel never regenerates; landing ends the flight and restarts instantly.
+- No best-score persistence.
+- Lightning doesn't hit Jonathan yet (visual only).
+- The tutorial character is a DOM element; the game is canvas.
+
+## TODO
+
+- **Single character atlas:** once all movements and sprites are final, pack the idle / walk / jump frames into one atlas and switch states by moving `background-position` only. Swapping `background-image` can blank a frame while the browser decodes the new sheet; the atlas removes that class of flicker for good.
+
+- **Add WebLLM to chat with Jonathan Christmas!!!**

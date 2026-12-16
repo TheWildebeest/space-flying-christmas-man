@@ -6,6 +6,7 @@
 <title>Jonathan Christmas | v0.3.0</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
+  @font-face { font-family:'Molle'; font-style:italic; src:url(fonts/molle.woff2) format('woff2'); font-display:swap; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px;
     background: #101a35; color: white; font-family: system-ui, sans-serif; }
@@ -19,39 +20,38 @@
   #boost-display { color:#ffd166; transition:color .3s ease; }
   #boost-display:empty { display:none; }
   #boost-display.settled { color:white; }
-  #start-screen { position:absolute; inset:0; z-index:3; display:flex; align-items:flex-end; justify-content:flex-end;
+  #tutorial-screen { position:absolute; inset:0; z-index:3; display:flex; align-items:flex-end; justify-content:flex-end;
     padding:0 26px 26px; background:#101a35; }
-  #start-screen.hidden, #pause-screen.hidden { display:none; }
-  #start-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-  #start-santa { position:absolute; bottom:0; left:-30%; transform:translateX(-50%); height:80%;
-    aspect-ratio:1; background:url(sprites/jc-walk-2.png) 0 0 / 400% 400% no-repeat;
+  #tutorial-screen.hidden, #pause-screen.hidden { display:none; }
+  #tutorial-image { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  #tutorial-santa { position:absolute; bottom:0; left:-30%; transform:translateX(-50%); height:80%;
+    aspect-ratio:1; background:url(sprites/jc-walk.png) 0 0 / 400% 400% no-repeat;
     filter:drop-shadow(0 8px 18px #0006); transition:left 1.7s ease-out; }
-  #start-santa.arrived { left:50%; }
-  .tut-text { position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:2;
+  #tutorial-santa.arrived { left:50%; }
+  .tutorial-text { position:absolute; bottom:26px; right:26px; z-index:2;
     padding:8px 14px; border-radius:10px; background:#101a35cc; border:1px solid #3a4a66;
     color:#e8f0ff; font-weight:800; font-size:15px; white-space:nowrap;
     opacity:0; transition:opacity .25s ease; pointer-events:none; }
-  .tut-text.show { opacity:1; }
-  .tut-text kbd { display:inline-block; min-width:1.5em; padding:1px 6px; margin:0 2px;
+  .tutorial-text.show { opacity:1; }
+  .tutorial-text kbd { display:inline-block; min-width:1.5em; padding:1px 6px; margin:0 2px;
     border-radius:5px; background:#2b3a55; border:1px solid #52668e; border-bottom-width:3px;
     color:#fff; font:inherit; text-align:center; }
   .hill-layer { position:absolute; left:0; right:0; bottom:0; overflow:hidden; pointer-events:none; }
-  #start-hills-far { height:32%; }
-  #start-hills-near { height:24%; }
+  #tutorial-hills { height:32%; }
   .hill-strip { position:absolute; left:0; bottom:0; display:flex; width:200%; height:100%; will-change:transform; }
   .hill-tile { flex:none; width:50%; height:100%; }
-  #start-props { position:absolute; left:0; right:0; bottom:8px; height:65%; overflow:hidden; pointer-events:none; }
-  #start-props .prop { position:absolute; bottom:0; left:100%; display:block; }
+  #tutorial-props { position:absolute; left:0; right:0; bottom:8px; height:65%; overflow:hidden; pointer-events:none; }
+  #tutorial-props .prop { position:absolute; bottom:0; left:0; display:block; }
   .prop.tree { height:92%; aspect-ratio:60/100; }
   .prop.lamp { height:100%; aspect-ratio:44/120; }
   .prop.sign { height:86%; aspect-ratio:90/110; }
-  #start-snow { height:6%; }
-  #start-celebrate { position:absolute; bottom:0; left:50%; transform:translateX(-50%); height:80%;
+  #tutorial-snow { height:6%; }
+  #celebrate-image { position:absolute; bottom:0; left:50%; transform:translateX(-50%); height:80%;
     display:none; filter:drop-shadow(0 8px 18px #0006); }
-  #start-screen.celebrating #start-santa { display:none; }
-  #start-screen.celebrating #start-celebrate { display:block; }
-  #start-screen.celebrating #play { opacity:0; pointer-events:none; }
-  #start-screen.fading { opacity:0; transition:opacity .7s ease; }
+  #tutorial-screen.celebrating #tutorial-santa { display:none; }
+  #tutorial-screen.celebrating #celebrate-image { display:block; }
+  #tutorial-screen.celebrating #tutorial-play { opacity:0; pointer-events:none; }
+  #tutorial-screen.fading { opacity:0; transition:opacity .7s ease; }
   .confetti { position:absolute; z-index:2; border-radius:2px; pointer-events:none; opacity:0;
     animation:confetti-burst 1.6s ease-out forwards; }
   @keyframes confetti-burst {
@@ -59,17 +59,32 @@
     40% { opacity:1; transform:translate(calc(var(--dx)*.8), calc(var(--dy)*.5 - 60px)) rotate(calc(var(--rot)*.4)); }
     100% { opacity:0; transform:translate(var(--dx), calc(var(--dy) + 160px)) rotate(var(--rot)); }
   }
-  #play { position:relative; z-index:1; background:#ffd166; color:#253047; font-size:18px; padding:14px 26px;
+  #tutorial-play { position:relative; z-index:1; background:#ffd166; color:#253047; font-size:18px; padding:14px 26px;
     opacity:0; pointer-events:none; transition:opacity .3s ease; }
-  #play.visible { opacity:1; pointer-events:auto; }
-  #title-card { position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center;
-    background:#0d1730; }
-  #title-card.hidden { display:none; }
-  .title-card-inner { display:flex; flex-direction:column; align-items:center; gap:16px;
+  #tutorial-play.visible { opacity:1; pointer-events:auto; }
+  #menu-screen { position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; }
+  #menu-screen.hidden { display:none; }
+  .menu-card { display:flex; flex-direction:column; align-items:center; gap:16px;
     padding:22px 28px; border-radius:18px; background:#17345ce6; border:1px solid #52668e;
     box-shadow:0 12px 40px #0006; max-width:90%; }
-  #title-image { height:clamp(120px, 24vh, 240px); width:auto; filter:drop-shadow(0 8px 18px #0006); }
-  #start-intro { background:#ffd166; color:#253047; font-size:18px; padding:14px 22px; }
+  #menu-image { height:clamp(120px, 24vh, 240px); width:auto; filter:drop-shadow(0 8px 18px #0006); }
+  #title-block { position:absolute; top:14px; left:24px; z-index:2; max-width:62%; pointer-events:none;
+    display:flex; flex-direction:column; align-items:flex-start; }
+  #game-title { font-family:'Molle', Georgia, serif; font-style:italic; font-weight:400;
+    font-size:clamp(28px, 4.4vw, 54px); line-height:1.05; color:#f1efea;
+    opacity:0; transition:opacity .75s ease .5s;
+    text-shadow:.035em 0 0 #a8171f, -.035em 0 0 #a8171f, 0 .035em 0 #a8171f, 0 -.035em 0 #a8171f,
+      .025em .025em 0 #a8171f, -.025em .025em 0 #a8171f, .025em -.025em 0 #a8171f, -.025em -.025em 0 #a8171f; }
+  #game-title.show { opacity:1; }
+  #game-subtitle { margin:2px 0 0 4px; font-family:'Molle', Georgia, serif; font-style:italic;
+    font-size:clamp(15px, 2.2vw, 28px); line-height:1.2; color:#d62828;
+    opacity:0; transition:opacity .75s ease;
+    text-shadow:.05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff,
+      .035em .035em 0 #fff, -.035em .035em 0 #fff, .035em -.035em 0 #fff, -.035em -.035em 0 #fff; }
+  #game-subtitle.show { opacity:1; }
+  .menu-buttons { display:flex; gap:12px; }
+  #menu-tutorial { background:#344b70; color:#fff; font-size:18px; padding:14px 22px; }
+  #menu-play { background:#ffd166; color:#253047; font-size:18px; padding:14px 30px; }
   #pause-screen { position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center;
     background:#101a35cc; }
   .pause-card { text-align:center; padding:24px 32px; border-radius:16px; background:#17345ce6;
@@ -85,6 +100,11 @@
   #loading-screen.fading { opacity:0; transition:opacity .4s ease; }
   .loading-line { color:#cfe3ff; font-size:clamp(16px, 2.2vw, 22px); letter-spacing:.04em; white-space:pre; }
   #loading-bar { color:#8fd0ff; }
+  #loading-continue { margin-top:8px; font:inherit; font-size:inherit; letter-spacing:inherit;
+    background:none; border:0; padding:4px 8px; color:#8fd0ff; cursor:pointer; visibility:hidden; }
+  #loading-continue:hover { color:#e8f0ff; }
+  #loading-continue.ready { visibility:visible; }
+  #loading-continue.gone { display:none; }
   @media(max-width:520px) { body { padding:10px; } }
 </style>
 </head>
@@ -92,6 +112,7 @@
 <div id="loading-screen">
   <div class="loading-line" role="status" aria-label="Loading">loading...</div>
   <div class="loading-line" id="loading-bar">[░░░░░░░░░░░░░░░░░░░░]   0%</div>
+  <button id="loading-continue">[Continue]</button>
 </div>
 <main>
   <section class="stage">
@@ -100,20 +121,23 @@
       <span id="alt">ALTITUDE 0 m</span>
       <div class="hud-col"><span id="fuel">FUEL 100%</span><span id="boost-display"></span></div>
     </div>
-    <div id="start-screen">
-      <img id="start-image" src="start-screen.png" alt="Space Flying Christmas Man title screen">
-      <div id="start-hills-far" class="hill-layer"><div class="hill-strip">
+    <div id="tutorial-screen">
+      <img id="tutorial-image" src="tutorial-screen.png" alt="Space Flying Christmas Man title screen">
+      <div id="tutorial-hills" class="hill-layer"><div class="hill-strip">
         <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 40 Q90 64 180 40 T360 40 T540 40 T720 40 L720 100 L0 100 Z" fill="#9db8de"/>
         </svg>
       </div></div>
-      <div id="start-hills-near" class="hill-layer"><div class="hill-strip">
+      <div id="tutorial-snow" class="hill-layer"><div class="hill-strip">
         <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 88 Q90 74 180 88 T360 88 T540 88 T720 88 L720 100 L0 100 Z" fill="#e8f0ff"/>
-          <path d="M0 96 Q90 86 180 96 T360 96 T540 96 T720 96 L720 100 L0 100 Z" fill="#c9d9f0"/>
+          <path d="M0 55 Q90 42 180 55 T360 55 T540 55 T720 55 L720 100 L0 100 Z" fill="#f4f8ff"/>
         </svg>
       </div></div>
-      <div id="start-props"></div>
+      <div id="tutorial-props"></div>
+      <div id="title-block">
+        <div id="game-title">Jonathan Christmas</div>
+        <div id="game-subtitle">a man of mirth</div>
+      </div>
       <template id="prop-templates">
         <svg class="prop tree" viewBox="0 0 60 100" aria-hidden="true">
           <ellipse cx="30" cy="97" rx="18" ry="3" fill="#1c2c4a" opacity=".25"/>
@@ -143,28 +167,30 @@
           <path d="M12 108 h20 l-3 10 h-14 Z" fill="#1b2230"/>
         </svg>
         <svg class="prop sign" viewBox="0 0 90 110" aria-hidden="true">
+          <defs>
+            <pattern id="candy-cane" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="10" height="10" fill="#fffaf2"/>
+              <rect width="5" height="10" fill="#d62828"/>
+            </pattern>
+          </defs>
           <ellipse cx="45" cy="107" rx="16" ry="3" fill="#1c2c4a" opacity=".25"/>
           <rect x="42" y="34" width="6" height="72" rx="2" fill="#6b4423"/>
-          <rect x="8" y="8" width="70" height="24" rx="4" fill="#7a4a26" stroke="#e8d3a8" stroke-width="2"/>
-          <text x="43" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#ffefc9">NORTH POLE</text>
-          <polygon points="26,38 62,38 62,54 26,54 16,46" fill="#7a4a26" stroke="#e8d3a8" stroke-width="2"/>
-          <text x="42" y="50" text-anchor="middle" font-family="system-ui, sans-serif" font-size="8" font-weight="800" fill="#ffefc9">WORKSHOP</text>
+          <rect x="8" y="8" width="70" height="24" rx="4" fill="#fffdf8" stroke="url(#candy-cane)" stroke-width="4"/>
+          <text x="43" y="24" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#d62828">NORTH POLE</text>
         </svg>
       </template>
-      <div id="start-santa" role="img" aria-label="Santa walking in"></div>
-      <div class="tut-text" id="tut-move"><kbd>◀</kbd><kbd>▶</kbd> to move</div>
-      <div class="tut-text" id="tut-jump"><kbd>␣</kbd> to jump</div>
-      <img id="start-celebrate" src="sprites/jc-main.webp" alt="Santa celebrating">
-      <div id="start-snow" class="hill-layer"><div class="hill-strip">
-        <svg class="hill-tile" viewBox="0 0 720 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 55 Q90 42 180 55 T360 55 T540 55 T720 55 L720 100 L0 100 Z" fill="#f4f8ff"/>
-        </svg>
-      </div></div>
-      <button id="play" disabled>▶ PLAY</button>
-      <div id="title-card">
-        <div class="title-card-inner">
-          <img id="title-image" src="sprites/jc-main.webp" alt="Jonathan Christmas">
-          <button id="start-intro">Play Jonathan Christmas</button>
+      <div id="tutorial-santa" role="img" aria-label="Santa walking in"></div>
+      <div class="tutorial-text" id="tutorial-move"><kbd>◀</kbd><kbd>▶</kbd> to move</div>
+      <div class="tutorial-text" id="tutorial-jump"><kbd>␣</kbd> to jump</div>
+      <img id="celebrate-image" src="sprites/jc-main.webp" alt="Santa celebrating">
+      <button id="tutorial-play" disabled>▶ PLAY</button>
+      <div id="menu-screen">
+        <div class="menu-card">
+          <img id="menu-image" src="sprites/jc-main.webp" alt="Jonathan Christmas">
+          <div class="menu-buttons">
+            <button id="menu-tutorial">Tutorial</button>
+            <button id="menu-play">Play</button>
+          </div>
         </div>
       </div>
     </div>
@@ -189,6 +215,9 @@
 <script>
 (() => {
   const $ = id => document.getElementById(id);
+  // Electron sets a UA token (and exposes process.versions.electron with node integration).
+  const isElectron = /Electron/i.test(navigator.userAgent) ||
+    !!(window.process && window.process.versions && window.process.versions.electron);
   const canvas = $('game'), ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, GROUND = 365;
   // Santa sprite sheet: 4 frames of 64x120 (idle, then 3 thrust frames).
@@ -199,7 +228,7 @@
   // Altitude scale: Santa's sprite spans 78 px in drawSanta (hat pom-pom y=-51 to boot soles y=27).
   const SANTA_HEIGHT_PX = 78, SANTA_HEIGHT_M = 1.8;
   const METRES_PER_PX = SANTA_HEIGHT_M / SANTA_HEIGHT_PX;
-  let santa, active = false, started = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, upsideDown = false, tilt = 0, vx = 0;
+  let santa, active = false, gameStarted = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, upsideDown = false, tilt = 0, vx = 0;
   let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [];
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
   const POWER_EASE = cubicBezier(0.5, 0, 0.85, 0.7); // slow near 0, fast near 100
@@ -299,7 +328,7 @@
     
     const meter = $('power-meter');
     if (meter) {
-      if (aiming && started) {
+      if (aiming && gameStarted) {
         meter.style.display = 'flex';
         const pct = Math.round(powerLevel);
         $('power-pct').textContent = `${pct}%`;
@@ -401,7 +430,7 @@
     startLaunchTheme();
   }
   function update(dt) {
-    if (!started || paused) return;
+    if (!gameStarted || paused) return;
     if (aiming) {
       // Oscillate 0 -> 100 -> 0 while the player lines up the launch.
       powerPhase += powerDirection * dt / (60 * POWER_SWEEP_SECONDS);
@@ -461,7 +490,7 @@
     updateStorm(dt); updateScenery(dt); update(dt); draw(); requestAnimationFrame(frame);
   }
   function launch() {
-    if (!started || paused || !aiming) return;
+    if (!gameStarted || paused || !aiming) return;
     stopLaunchTheme();
     // Capture the meter at the moment of launch: 100% is a perfect boost.
     const boostPct = Math.round(powerLevel);
@@ -482,17 +511,17 @@
     startFlightTheme();
   }
   function startGame() {
-    if (started) return;
-    started = true;
+    if (gameStarted) return;
+    gameStarted = true;
     stopTheme();
-    if (startAnim) startAnim.stop();
-    $('start-screen').classList.add('hidden');
+    if (tutorialAnim) tutorialAnim.stop();
+    $('tutorial-screen').classList.add('hidden');
     powerPhase = 0; powerDirection = 1; powerLevel = 0;
     updateHud();
     startLaunchTheme();
   }
   function spawnConfetti() {
-    const host = $('start-screen');
+    const host = $('tutorial-screen');
     const colors = ['#ffd166','#f36b50','#7be0a3','#6fb7ff','#ffffff','#ff9bd2'];
     for (let i = 0; i < 70; i++) {
       const s = document.createElement('span');
@@ -514,18 +543,18 @@
   }
   let celebrating = false;
   function beginCelebration() {
-    if (started || celebrating || $('play').disabled) return;
+    if (gameStarted || celebrating) return;
     celebrating = true;
-    $('play').disabled = true;
-    startAnim.stop();
-    if (propAnim) propAnim.pause();
-    $('start-screen').classList.add('celebrating');
+    $('tutorial-play').disabled = true;
+    if (tutorialAnim) tutorialAnim.stop();
+    ensureNorthPole();
+    $('tutorial-screen').classList.add('celebrating');
     spawnConfetti();
-    setTimeout(() => $('start-screen').classList.add('fading'), 2000);
+    setTimeout(() => $('tutorial-screen').classList.add('fading'), 2000);
     setTimeout(startGame, 2700);
   }
   function setPaused(v) {
-    if (!started) return;
+    if (!gameStarted) return;
     paused = v;
     if (paused) {
       burning=false; left=false; right=false; down=false;
@@ -542,18 +571,20 @@
   function setDown(v){down=v&&active&&!paused;}
   function setLeft(v){left=v&&active&&!paused;}
   function setRight(v){right=v&&active&&!paused;}
-  $('play').addEventListener('click',beginCelebration);
+  $('tutorial-play').addEventListener('click',beginCelebration);
   $('resume').addEventListener('click',()=>setPaused(false));
   window.addEventListener('keydown', (e) => {
     if(e.code==='Escape'){e.preventDefault();setPaused(!paused);return;}
     if(paused) return;
-    if(e.code==='Space'){e.preventDefault();
-      if(!started){
-        if(!$('title-card').classList.contains('hidden')) { $('start-intro').click(); return; }
+    if(e.code==='Space'){
+      if(!gameStarted){
+        if(!$('menu-screen').classList.contains('hidden')) return; // let focused buttons handle it
+        e.preventDefault();
         if(tutorial.isActive()) { tutorial.jump(); return; }
         beginCelebration();
         return;
       }
+      e.preventDefault();
       if(aiming)launch();setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);}
     if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);}
@@ -570,11 +601,11 @@
     if(tutorial.isActive()){tutorial.release('left');tutorial.release('right');}
     setPaused(true);
   });
-  // Start-screen tutorial: walk in, then teach moving and jumping.
-  let startAnim = null;
+  // Tutorial screen: walk in, then teach moving and jumping.
+  let tutorialAnim = null;
   const tutorial = (() => {
-    const walker = $('start-santa'), playBtn = $('play'), screen = $('start-screen');
-    const moveText = $('tut-move'), jumpText = $('tut-jump');
+    const walker = $('tutorial-santa'), playBtn = $('tutorial-play'), screen = $('tutorial-screen');
+    const moveText = $('tutorial-move'), jumpText = $('tutorial-jump');
     const SHEETS = {
       idle: { url:'sprites/jc-idle.png', cols:4, rows:4, frames:16, ms:120 },
       walk: { url:'sprites/jc-walk.png', cols:4, rows:4, frames:16, ms:75 },
@@ -607,10 +638,6 @@
     function setDir(next) {
       dir = next;
       sceneryDir = dir;
-      if (propAnim) {
-        if (dir === 0) propAnim.pause();
-        else { propAnim.playbackRate = dir; propAnim.play(); }
-      }
       if (!arrived) return;
       const facing = dir !== 0 ? dir : lastDir;
       walker.style.transform = `translateX(-50%) scaleX(${facing === -1 ? -1 : 1})`;
@@ -667,7 +694,8 @@
       start() {
         if (active) return;
         active = true;
-        sceneryDir = 1; // the world scrolls while he walks in
+        // The North Pole sign is already standing just to his right as he walks in.
+        ensureNorthPole();
         setChar('walk');
         requestAnimationFrame(() => walker.classList.add('arrived'));
         arriveTimer = setTimeout(() => {
@@ -683,23 +711,57 @@
       }
     };
   })();
-  function startIntro() {
+  function startTutorial() {
     if (tutorial.isActive()) return;
     tutorial.start();
-    startAnim = tutorial;
+    tutorialAnim = tutorial;
   }
-  // Seamless scenery loops and the intro theme.
+  // Seamless scenery loops and props, all driven by one scroll direction.
   document.querySelectorAll('.hill-strip').forEach(strip =>
     strip.appendChild(strip.firstElementChild.cloneNode(true)));
-  // Hills/snow scroll via JS so a direction change never jumps.
   let sceneryDir = 0;
   const hillLayers = [
-    { strip: document.querySelector('#start-hills-far .hill-strip'), seconds: 70 },
-    { strip: document.querySelector('#start-hills-near .hill-strip'), seconds: 40 },
-    { strip: document.querySelector('#start-snow .hill-strip'), seconds: 24 },
+    { strip: document.querySelector('#tutorial-hills .hill-strip'), seconds: 70 },
+    { strip: document.querySelector('#tutorial-snow .hill-strip'), seconds: 24 },
   ].map(layer => ({ ...layer, offset: 0 }));
+  const propHost = $('tutorial-props');
+  const allPropTemplates = [...$('prop-templates').content.querySelectorAll('.prop')];
+  // The North Pole sign is a one-off placed by the tutorial, never spawned at random.
+  const propTemplates = allPropTemplates.filter(t => !t.classList.contains('sign'));
+  let northPolePlaced = false;
+  function ensureNorthPole() {
+    if (northPolePlaced) return;
+    northPolePlaced = true;
+    placeProp('sign', propHost.clientWidth / 2 + propHost.clientWidth * 0.17);
+  }
+  const activeProps = [];
+  let lastPropKind = null, propCooldown = 60;
+  function placeProp(kind, x) {
+    const tpl = allPropTemplates.find(t => t.classList.contains(kind));
+    if (!tpl) return;
+    lastPropKind = kind;
+    const el = tpl.cloneNode(true);
+    propHost.appendChild(el);
+    const width = el.getBoundingClientRect().width;
+    el.style.transform = `translateX(${x}px)`;
+    activeProps.push({ el, x, width, persist: true });
+  }
+  function spawnProp() {
+    if (gameStarted || !propTemplates.length) return;
+    let tpl;
+    do { tpl = propTemplates[Math.floor(Math.random() * propTemplates.length)]; }
+    while (tpl.classList.contains(lastPropKind) && propTemplates.length > 1);
+    lastPropKind = [...tpl.classList].find(c => c !== 'prop');
+    const el = tpl.cloneNode(true);
+    propHost.appendChild(el);
+    const width = el.getBoundingClientRect().width;
+    // Enter from the side the world is moving towards.
+    const x = sceneryDir === -1 ? -width : propHost.clientWidth;
+    el.style.transform = `translateX(${x}px)`;
+    activeProps.push({ el, x, width });
+  }
   function updateScenery(dt) {
-    if (!sceneryDir || started || paused) return;
+    if (!sceneryDir || gameStarted || paused) return;
     for (const layer of hillLayers) {
       const width = layer.strip.parentElement.clientWidth;
       layer.offset -= sceneryDir * (width / layer.seconds / 60) * dt;
@@ -707,34 +769,16 @@
       while (layer.offset > 0) layer.offset -= width;
       layer.strip.style.transform = `translateX(${layer.offset}px)`;
     }
+    propCooldown -= dt;
+    if (propCooldown <= 0) { spawnProp(); propCooldown = 240 + Math.random()*120; }
+    const speed = (propHost.clientWidth / 10 / 60) * dt;
+    for (let i = activeProps.length - 1; i >= 0; i--) {
+      const p = activeProps[i];
+      p.x -= sceneryDir * speed;
+      p.el.style.transform = `translateX(${p.x}px)`;
+      if (!p.persist && (p.x < -p.width || p.x > propHost.clientWidth)) { p.el.remove(); activeProps.splice(i, 1); }
+    }
   }
-
-  // One random prop crosses the start screen at a time, then a short gap.
-  const propHost = $('start-props');
-  const propTemplates = [...$('prop-templates').content.querySelectorAll('.prop')];
-  let lastPropKind = null, propAnim = null;
-  function spawnProp() {
-    if (started) return;
-    let tpl;
-    do { tpl = propTemplates[Math.floor(Math.random() * propTemplates.length)]; }
-    while (tpl.classList.contains(lastPropKind) && propTemplates.length > 1);
-    lastPropKind = [...tpl.classList].find(c => c !== 'prop');
-    const el = tpl.cloneNode(true);
-    propHost.appendChild(el);
-    const distance = propHost.clientWidth + el.getBoundingClientRect().width;
-    const duration = distance / (propHost.clientWidth / 10) * 1000; // ~10s to cross
-    propAnim = el.animate(
-      [{ transform: 'translateX(0)' }, { transform: `translateX(-${distance}px)` }],
-      { duration, easing: 'linear', fill: 'both' }
-    );
-    if (sceneryDir === 0) propAnim.pause();
-    else propAnim.playbackRate = sceneryDir;
-    propAnim.onfinish = () => {
-      el.remove();
-      setTimeout(spawnProp, 2000);
-    };
-  }
-  setTimeout(spawnProp, 1000);
 
   const menuTheme = new Audio('music/intro-theme.mp3');
   menuTheme.loop = true;
@@ -786,20 +830,21 @@
     track.source.disconnect();
     track.source = null;
   }
-  const startLaunchTheme = () => startTrack(launchTrack, 0, () => started && aiming && !paused);
+  const startLaunchTheme = () => startTrack(launchTrack, 0, () => gameStarted && aiming && !paused);
   const stopLaunchTheme = () => stopTrack(launchTrack);
-  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => started && active && !upsideDown && !paused);
+  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !upsideDown && !paused);
   const stopFlightTheme = () => stopTrack(flightTrack);
-  const playTheme = () => { if (!started && menuTheme.paused) menuTheme.play().catch(() => {}); };
-  $('start-intro').addEventListener('click', () => {
-    $('title-card').classList.add('hidden');
-    startIntro();
+  const playTheme = () => { if (!gameStarted && menuTheme.paused) menuTheme.play().catch(() => {}); };
+  // Autoplay may be blocked until the first gesture; the Continue click is that gesture.
+  function dismissMenu() {
+    $('menu-screen').classList.add('hidden');
     playTheme();
-    // Unlock Web Audio and preload the themes during the intro.
     getAudioCtx().resume().catch(() => {});
     loadTrack(launchTrack);
     loadTrack(flightTrack);
-  });
+  }
+  $('menu-tutorial').addEventListener('click', () => { dismissMenu(); startTutorial(); });
+  $('menu-play').addEventListener('click', () => { dismissMenu(); beginCelebration(); });
   function stopTheme() {
     if (menuTheme.paused) return;
     const fade = setInterval(() => {
@@ -815,12 +860,13 @@
 
   // Preload all game assets behind the loading screen, then reveal the menu.
   const preloadAssets = [
-    { url: 'start-screen.png', type: 'image' },
+    { url: 'tutorial-screen.png', type: 'image' },
     { url: 'sprites/jc-main.webp', type: 'image' },
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
     { url: 'santa-sprite.png', type: 'image' },
+    { url: 'fonts/molle.woff2', type: 'font' },
     { url: 'music/intro-theme.mp3', type: 'audio' },
     { url: 'music/launch-theme.wav', type: 'audio', track: launchTrack },
     { url: 'music/flight-theme.mp3', type: 'audio', track: flightTrack },
@@ -850,28 +896,32 @@
     return out.buffer;
   }
   async function preloadGameAssets() {
+    const fontReady = document.fonts.load('italic 1em Molle').catch(() => {});
     const sizes = await Promise.all(preloadAssets.map(asset =>
       fetch(asset.url, { method: 'HEAD' })
         .then(res => (res.ok ? Number(res.headers.get('Content-Length')) || 0 : 0))
         .catch(() => 0)));
-    const total = sizes.reduce((sum, n) => sum + n, 0);
-    let loaded = 0;
+    const totalBytes = sizes.reduce((sum, n) => sum + n, 0);
+    // Each asset counts once for its bytes and once for its decode, so the bar
+    // only reaches 100% when everything is actually ready to use.
+    let loadedBytes = 0, decodedWeight = 0, completed = 0;
+    const report = () => {
+      if (totalBytes) setLoadingProgress((loadedBytes + decodedWeight) / (totalBytes * 2));
+      else setLoadingProgress(completed / preloadAssets.length);
+    };
     for (let i = 0; i < preloadAssets.length; i++) {
       const asset = preloadAssets[i];
       let last = 0;
       try {
         const data = await fetchWithProgress(asset.url, received => {
-          loaded += received - last;
+          loadedBytes += received - last;
           last = received;
-          if (total) setLoadingProgress(loaded / total);
+          report();
         });
         if (asset.type === 'image') {
-          await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = resolve;
-            img.onerror = reject;
-            img.src = asset.url;
-          });
+          const img = new Image();
+          img.src = asset.url;
+          await img.decode(); // decode now so swapping sheets never blanks a frame
         } else if (asset.track) {
           asset.track.buffer = await getAudioCtx().decodeAudioData(data);
           asset.track.loading = Promise.resolve(asset.track.buffer);
@@ -879,15 +929,31 @@
       } catch (err) {
         console.warn('Could not preload', asset.url, err);
       }
-      if (!total) setLoadingProgress((i + 1) / preloadAssets.length);
+      decodedWeight += sizes[i] || 0;
+      completed++;
+      report();
     }
+    await fontReady;
     setLoadingProgress(1);
     setTimeout(() => {
-      const screen = $('loading-screen');
-      screen.classList.add('fading');
-      setTimeout(() => screen.classList.add('hidden'), 400);
-    }, 250);
+      // In a browser the Continue click doubles as the gesture that unlocks audio.
+      if (isElectron) { $('loading-continue').classList.add('gone'); playTheme(); enterMenu(); }
+      else $('loading-continue').classList.add('ready');
+    }, 120);
   }
+  function enterMenu() {
+    const screen = $('loading-screen');
+    $('game-title').classList.add('show');
+    setTimeout(() => $('game-subtitle').classList.add('show'), 2000);
+    ensureNorthPole();
+    screen.classList.add('fading');
+    setTimeout(() => screen.classList.add('hidden'), 400);
+  }
+  $('loading-continue').addEventListener('click', () => {
+    getAudioCtx().resume().catch(() => {});
+    playTheme();
+    enterMenu();
+  });
   preloadGameAssets();
 
   reset(); requestAnimationFrame(frame);
