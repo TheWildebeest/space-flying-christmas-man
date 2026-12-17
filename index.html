@@ -629,59 +629,163 @@
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 2; ctx.stroke(); }
   }
   function drawSteamLauncher() {
-    // Laid out on the prototype's 960x540 grid, scaled into our 720x440 canvas.
+    // Victorian steam apparatus, laid out flat on the prototype's 960x540 grid.
     ctx.save();
-    // Scale the 960x540 prototype layout to sit on our ground line, slightly enlarged.
     const k = W/960 * 1.15;
     ctx.scale(k, k);
     ctx.translate(0, GROUND/k - 438);
-    const ang = flyAngle, p = launcherPressure();
-    // launcher base
-    roundRect(315,380,330,63,12,'#405767','#8ca0aa');
-    roundRect(355,399,250,27,6,'#263c4b','#718793');
-    // steam boiler
-    roundRect(265,345,90,64,15,'#596f7b','#b2c0c5');
-    ctx.fillStyle='#c8d2d3'; ctx.beginPath(); ctx.arc(310,377,24,0,Math.PI*2); ctx.fill();
-    ctx.fillStyle='#435864'; ctx.beginPath(); ctx.arc(310,377,18,0,Math.PI*2); ctx.fill();
-    // flywheel
-    const wx = 393, wy = 368, wr = 46;
-    ctx.strokeStyle='#9eafb5'; ctx.lineWidth=9; ctx.beginPath(); ctx.arc(wx,wy,wr,0,Math.PI*2); ctx.stroke();
-    ctx.strokeStyle='#526c7a'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(wx,wy,wr-8,0,Math.PI*2); ctx.stroke();
-    ctx.save(); ctx.translate(wx,wy); ctx.rotate(ang); ctx.strokeStyle='#d3dadd'; ctx.lineWidth=6;
-    for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI/2); ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0,wr-5); ctx.stroke(); }
-    ctx.fillStyle='#d2dcdd'; ctx.beginPath(); ctx.arc(0,0,9,0,Math.PI*2); ctx.fill(); ctx.restore();
-    // crank + connecting rod
-    const crankX = wx+Math.cos(ang)*31, crankY = wy+Math.sin(ang)*31;
-    const armX = 490, armY = 350 + (0.5 - p) * 90; // vertical stroke follows pressure
-    ctx.strokeStyle='#c3ced1'; ctx.lineWidth=10; ctx.beginPath(); ctx.moveTo(crankX,crankY); ctx.lineTo(armX,armY); ctx.stroke();
-    ctx.fillStyle='#718895'; ctx.beginPath(); ctx.arc(crankX,crankY,8,0,Math.PI*2); ctx.fill();
-    // vertical arm and pneumatic cylinder
-    ctx.strokeStyle='#d4dcdd'; ctx.lineWidth=13; ctx.beginPath(); ctx.moveTo(490,411); ctx.lineTo(armX,armY); ctx.stroke();
-    roundRect(520,305,53,112,10,'#657d89','#c0cbcf');
-    roundRect(532,318+(1-p)*48,29,53,5,'#a8c1c8','#e0e7e7');
-    ctx.strokeStyle='#dce5e6'; ctx.lineWidth=5; ctx.beginPath(); ctx.moveTo(546,305); ctx.lineTo(546,318+(1-p)*48); ctx.stroke();
-    // launch rail / platform
-    roundRect(460,318,64,11,4,'#9babb0','#e3e7e5');
-    roundRect(477,325,31,54,5,'#8d9fa7','#d6dfe0');
-    // pressure gauge
-    ctx.fillStyle='#d9e2e1'; ctx.beginPath(); ctx.arc(690,355,36,0,Math.PI*2); ctx.fill();
-    ctx.strokeStyle='#526875'; ctx.lineWidth=5; ctx.stroke();
-    ctx.fillStyle='#253b4a'; ctx.beginPath(); ctx.arc(690,355,29,0,Math.PI*2); ctx.fill();
-    ctx.strokeStyle='#e8e7dc'; ctx.lineWidth=2;
-    for (let i = 0; i <= 10; i++) { const a = Math.PI*.75+i*Math.PI*1.5/10;
-      ctx.beginPath(); ctx.moveTo(690+Math.cos(a)*21,355+Math.sin(a)*21); ctx.lineTo(690+Math.cos(a)*26,355+Math.sin(a)*26); ctx.stroke(); }
-    const ga = Math.PI*.75+p*Math.PI*1.5; ctx.strokeStyle='#e6b76b'; ctx.lineWidth=3;
-    ctx.beginPath(); ctx.moveTo(690,355); ctx.lineTo(690+Math.cos(ga)*22,355+Math.sin(ga)*22); ctx.stroke();
-    ctx.fillStyle='#e8e7dc'; ctx.font='10px system-ui'; ctx.textAlign='center'; ctx.fillText('PRESSURE',690,402);
-    // pipework and chimney steam
-    ctx.strokeStyle='#91a5ad'; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(355,375); ctx.lineTo(370,375); ctx.lineTo(370,330); ctx.lineTo(520,330); ctx.stroke();
-    ctx.fillStyle='#aab9bd'; ctx.font='12px system-ui'; ctx.textAlign='left'; ctx.fillText('STEAM DRIVE',255,330);
+
+    const p = launcherPressure();
+    const BRASS = '#c9a227', BRASS_D = '#8a6d1d', BRASS_L = '#e8c96a',
+          COPPER = '#b87333', COPPER_D = '#6f4420',
+          IRON = '#2b2830', IRON_L = '#47434d',
+          WOOD = '#4a2f1c', WOOD_L = '#6b4526', CREAM = '#f2e6c8';
+
+    // ---- linkage geometry (every link keeps a fixed length) ----
+    // Stage 1: horizontal slider-crank (wheel -> crank pin -> rod -> crosshead).
+    const WX = 330, WY = 350, CRANK_R = 22, ROD_L = 150, FLY_R = 52, GUIDE_Y = 350;
+    const th = flyAngle;
+    const pinX = WX + CRANK_R*Math.cos(th), pinY = WY + CRANK_R*Math.sin(th);
+    const crossX = pinX + Math.sqrt(ROD_L*ROD_L - (pinY - GUIDE_Y)*(pinY - GUIDE_Y));
+    // Stage 2: a fixed-length link turns the horizontal stroke into vertical motion.
+    const VX = 620, LINK_L = 185;
+    const pistonPinY = GUIDE_Y - Math.sqrt(LINK_L*LINK_L - (VX - crossX)*(VX - crossX));
+    const pistonY = pistonPinY - 96; // piston rigidly on the same rod
+
+    // ---- wooden plinth with brass rivets ----
+    roundRect(278, 432, 542, 42, 8, WOOD, BRASS_D);
+    roundRect(278, 432, 542, 7, 3, WOOD_L);
+    ctx.fillStyle = BRASS;
+    for (let i = 0; i < 14; i++) { ctx.beginPath(); ctx.arc(300 + i*38, 458, 3, 0, Math.PI*2); ctx.fill(); }
+
+    // ---- copper boiler on the right ----
+    roundRect(648, 372, 172, 60, 26, COPPER, COPPER_D);
+    for (const bx of [678, 738, 798]) {
+      ctx.fillStyle = BRASS; ctx.fillRect(bx-3, 372, 9, 60);
+      ctx.fillStyle = COPPER_D; ctx.fillRect(bx+4, 372, 2, 60);
+    }
+    ctx.fillStyle = BRASS_L; ctx.fillRect(662, 378, 140, 5);
+    ctx.fillStyle = BRASS;
+    for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.arc(664 + i*20, 420, 2.5, 0, Math.PI*2); ctx.fill(); }
+
+    // ---- brass pipework from boiler to cylinder ----
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 12; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(652, 392); ctx.lineTo(588, 392); ctx.lineTo(588, 206); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(652, 392); ctx.lineTo(588, 392); ctx.lineTo(588, 206); ctx.stroke();
+    ctx.fillStyle = BRASS_L; ctx.beginPath(); ctx.arc(588, 392, 8, 0, Math.PI*2); ctx.fill();
+
+    // ---- pressure gauge (needle follows the launch meter) ----
+    const gx = 712, gy = 312;
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(gx, gy, 44, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS;   ctx.beginPath(); ctx.arc(gx, gy, 39, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = CREAM;   ctx.beginPath(); ctx.arc(gx, gy, 32, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = IRON; ctx.lineWidth = 2;
+    for (let i = 0; i <= 10; i++) {
+      const a = Math.PI*.75 + i*Math.PI*1.5/10;
+      ctx.beginPath();
+      ctx.moveTo(gx + Math.cos(a)*24, gy + Math.sin(a)*24);
+      ctx.lineTo(gx + Math.cos(a)*29, gy + Math.sin(a)*29);
+      ctx.stroke();
+    }
+    const ga = Math.PI*.75 + p*Math.PI*1.5;
+    ctx.strokeStyle = '#a8171f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ga)*25, gy + Math.sin(ga)*25); ctx.stroke();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = IRON; ctx.font = 'bold 9px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('PRESSURE', gx, gy + 50);
+
+    // ---- supporting ironwork ----
+    ctx.fillStyle = IRON_L; ctx.fillRect(WX-16, WY+20, 32, 432-(WY+20));
+    ctx.fillStyle = IRON;   ctx.fillRect(WX-10, WY+20, 20, 432-(WY+20));
+    ctx.fillStyle = IRON_L; ctx.fillRect(466, GUIDE_Y+14, 28, 432-(GUIDE_Y+14));
+    ctx.fillStyle = IRON;   ctx.fillRect(472, GUIDE_Y+14, 16, 432-(GUIDE_Y+14));
+
+    // ---- flywheel ----
+    ctx.save();
+    ctx.translate(WX, WY);
+    ctx.rotate(th);
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = i*Math.PI/3;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a)*(FLY_R-6), Math.sin(a)*(FLY_R-6)); ctx.stroke();
+    }
+    ctx.strokeStyle = IRON; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.arc(0, 0, FLY_R, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(0, 0, FLY_R, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = BRASS_L;
+    for (let i = 0; i < 12; i++) {
+      const a = i*Math.PI/6;
+      ctx.beginPath(); ctx.arc(Math.cos(a)*FLY_R, Math.sin(a)*FLY_R, 2.6, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(WX, WY, 12, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(WX, WY, 6, 0, Math.PI*2); ctx.fill();
+
+    // ---- horizontal guide rails ----
+    ctx.fillStyle = IRON; ctx.fillRect(360, GUIDE_Y-10, 170, 6); ctx.fillRect(360, GUIDE_Y+6, 170, 6);
+    ctx.fillStyle = IRON_L; ctx.fillRect(360, GUIDE_Y-10, 170, 2); ctx.fillRect(360, GUIDE_Y+6, 170, 2);
+
+    // ---- connecting rod (fixed length by construction) ----
+    ctx.strokeStyle = IRON; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(pinX, pinY); ctx.lineTo(crossX, GUIDE_Y); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(pinX, pinY); ctx.lineTo(crossX, GUIDE_Y); ctx.stroke();
+    ctx.strokeStyle = BRASS_L; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(pinX, pinY); ctx.lineTo(crossX, GUIDE_Y); ctx.stroke();
+
+    // ---- crank pin and horizontal crosshead ----
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(pinX, pinY, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_L; ctx.beginPath(); ctx.arc(pinX, pinY, 5, 0, Math.PI*2); ctx.fill();
+
+    ctx.fillStyle = IRON;  ctx.fillRect(crossX-18, GUIDE_Y-9, 36, 18);
+    ctx.fillStyle = BRASS; ctx.fillRect(crossX-14, GUIDE_Y-6, 28, 12);
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(crossX, GUIDE_Y, 5, 0, Math.PI*2); ctx.fill();
+
+    // ---- conversion link + vertical slider ----
+    ctx.strokeStyle = IRON; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(crossX, GUIDE_Y); ctx.lineTo(VX, pistonPinY); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(crossX, GUIDE_Y); ctx.lineTo(VX, pistonPinY); ctx.stroke();
+
+    ctx.fillStyle = IRON; ctx.fillRect(VX-24, 150, 6, 230); ctx.fillRect(VX+18, 150, 6, 230);
+    ctx.fillStyle = IRON_L; ctx.fillRect(VX-18, 150, 4, 230); ctx.fillRect(VX+14, 150, 4, 230);
+
+    ctx.fillStyle = IRON;  ctx.fillRect(VX-16, pistonPinY-8, 32, 16);
+    ctx.fillStyle = BRASS; ctx.fillRect(VX-12, pistonPinY-5, 24, 10);
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(VX, pistonPinY, 4, 0, Math.PI*2); ctx.fill();
+
+    // piston rod up into the cylinder
+    ctx.strokeStyle = IRON_L; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(VX, pistonPinY); ctx.lineTo(VX, pistonY); ctx.stroke();
+
+    // ---- cylinder with cutaway window ----
+    roundRect(598, 96, 44, 104, 10, BRASS, BRASS_D);
+    roundRect(604, 104, 32, 88, 8, '#241a10');
+    ctx.fillStyle = BRASS_D;
+    ctx.fillRect(598, 118, 44, 6); ctx.fillRect(598, 172, 44, 6);
+    ctx.fillStyle = BRASS_L; ctx.fillRect(602, 104, 6, 88);
+    ctx.fillStyle = IRON_L; ctx.fillRect(608, pistonY-7, 24, 14);
+    ctx.fillStyle = BRASS;  ctx.fillRect(608, pistonY-3, 24, 6);
+    roundRect(590, 86, 60, 12, 4, BRASS, BRASS_D);
+    roundRect(604, 196, 32, 10, 4, BRASS, BRASS_D);
+
+    // ---- steam puffs from the cylinder head ----
     const t = performance.now()/1000;
-    for (let i = 0; i < 3; i++) { const s = (t*.5+i*.33)%1; ctx.globalAlpha=(1-s)*.35; ctx.fillStyle='#eaf0ef';
-      ctx.beginPath(); ctx.arc(290-i*12,320-s*35,8+s*10,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1; }
-    ctx.fillStyle='#f0eee4'; ctx.font='bold 13px system-ui'; ctx.textAlign='center';
-    ctx.fillText('CHRISTMAS ASCENT APPARATUS · No. 01',480,470);
-    ctx.textAlign='start';
+    for (let i = 0; i < 3; i++) {
+      const u = (t*.5 + i*.33) % 1;
+      ctx.globalAlpha = (1-u)*.35;
+      ctx.fillStyle = '#eef3f2';
+      ctx.beginPath(); ctx.arc(VX - u*26, 82 - u*40, 6 + u*12, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // ---- engraved plaque ----
+    roundRect(352, 482, 300, 24, 4, IRON, BRASS_D);
+    ctx.fillStyle = CREAM; ctx.font = 'bold 12px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('CHRISTMAS ASCENT APPARATUS · No. 01', 502, 498);
+    ctx.textAlign = 'start';
     ctx.restore();
   }
   function drawLauncherView() {
