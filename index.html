@@ -490,8 +490,11 @@
       ctx.save();
       ctx.fillStyle = '#ffffff';
       for (const flake of snowFlakes) {
+        // Parallax in world space so the snow doesn't ride along with the player.
+        const fx = ((flake.x - cameraX*.45) % W + W) % W;
+        const fy = ((flake.y + cameraY*.6) % H + H) % H;
         ctx.globalAlpha = .5 + flake.r*.15;
-        ctx.beginPath(); ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx, fy, flake.r, 0, Math.PI*2); ctx.fill();
       }
       ctx.restore();
     }
@@ -785,7 +788,7 @@
     updateHud();
   }
   // ---- Shop: walk in, chat with the owner, click the wall items ----------
-  let shopAutoWalk = 0, shopWelcomePlayed = false, shopReentryBlocked = false;
+  let shopWelcomePlayed = false, shopReentryBlocked = false, shopExitBlocked = false;
   const shopPlayedAmbient = new Set();
   let dialogueLines = [], dialogueIndex = 0, dialogueOpen = false;
   const SPEAKERS = { 'shop-owner': 'Shop Owner', jc: 'Jonathan Christmas' };
@@ -795,8 +798,10 @@
       scene = 'shop';
       player.x = 62; player.facing = 1; player.walking = false;
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
-      shopAutoWalk = 55; // walk a few steps in
+      player.x = 110; // just inside, beside the door
+      shopExitBlocked = true; // release the key you walked in with first
       updateHud();
+      startShopDialogue();
     });
   }
   function exitShop() {
@@ -841,7 +846,7 @@
     if (!line) return;
     $('dialogue-speaker').textContent = SPEAKERS[line.character] || line.character;
     $('dialogue-text').textContent = line.content;
-    $('dialogue-hint').textContent = dialogueIndex === dialogueLines.length - 1 ? 'Space / Enter ▸ close' : 'Space / Enter ▸';
+    $('dialogue-hint').textContent = dialogueIndex === dialogueLines.length - 1 ? 'Enter ▸ close' : 'Enter ▸';
   }
   function advanceDialogue() {
     if (!dialogueOpen) return;
@@ -923,20 +928,13 @@
     updateHud();
   }
   function updateShop(dt) {
-    if (dialogueOpen) { player.walking = false; return; }
-    if (shopAutoWalk > 0) {
-      shopAutoWalk -= dt;
-      player.walking = true; player.facing = 1;
-      player.x += 2.6 * dt;
-      if (shopAutoWalk <= 0) { shopAutoWalk = 0; player.walking = false; startShopDialogue(); }
-      return;
-    }
     const move = (right?1:0) - (left?1:0);
     player.walking = move !== 0;
     if (move) { player.facing = move; player.x += move * 2.6 * dt; }
     player.x = Math.max(34, Math.min(W-34, player.x));
     updateJumpPhysics(dt, 0);
-    if (player.x <= 52) exitShop();
+    if (player.x > 80) shopExitBlocked = false; // must step away from the door first
+    if (player.x <= 52 && !shopExitBlocked) exitShop();
   }
   function finish() {
     active=false; burning=false; left=false; right=false;
@@ -1087,10 +1085,8 @@
   function setLeft(v){left=v&&canControl();}
   function setRight(v){right=v&&canControl();}
   $('tutorial-play').addEventListener('click',beginCelebration);
-  $('dialogue-box').addEventListener('click', advanceDialogue);
   canvas.addEventListener('pointerdown', e => {
     if (scene !== 'shop') return;
-    if (dialogueOpen) { advanceDialogue(); return; }
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) * canvas.width / r.width;
     const y = (e.clientY - r.top) * canvas.height / r.height;
@@ -1101,7 +1097,7 @@
   window.addEventListener('keydown', (e) => {
     if(e.code==='Escape'){e.preventDefault();setPaused(!paused);return;}
     if(paused) return;
-    if(dialogueOpen && (e.code==='Space' || e.code==='Enter')){e.preventDefault();advanceDialogue();return;}
+    if(dialogueOpen && e.code==='Enter'){e.preventDefault();advanceDialogue();return;}
     if(e.code==='Space'){
       if(!gameStarted){
         if(!$('menu-screen').classList.contains('hidden')) return; // let focused buttons handle it
