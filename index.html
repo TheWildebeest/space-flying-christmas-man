@@ -761,9 +761,22 @@
     ctx.fillStyle = '#3a2416'; ctx.fillRect(520, GROUND-72, 180, 72);
     ctx.fillStyle = '#5a3a20'; ctx.fillRect(512, GROUND-82, 196, 14);
     drawShopOwner(612, GROUND-82);
-    if (!dialogueOpen) {
-      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 11px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
-      ctx.fillText('[Enter] to chat', 612, GROUND-150);
+    // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
+    {
+      const sx = 612, sy = GROUND - 250;
+      ctx.strokeStyle = '#8a7350'; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(sx-36, sy); ctx.lineTo(sx-36, sy-16);
+      ctx.moveTo(sx+36, sy); ctx.lineTo(sx+36, sy-16);
+      ctx.stroke();
+      ctx.fillStyle = '#5a3a20';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(sx-62, sy, 124, 46, 6); else ctx.rect(sx-62, sy, 124, 46);
+      ctx.fill();
+      ctx.strokeStyle = '#c8a24a'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#ffefc9'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('Always happy', sx, sy+18);
+      ctx.fillText('to chat!', sx, sy+32);
     }
 
     drawPlayer(86);
