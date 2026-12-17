@@ -1,0 +1,106 @@
+{
+  "welcome": [
+    {
+      "character": "shop-owner",
+      "content": "Ah, Jonathan Christmas! If it isn't the Man of M.I.R.T.H. himself!"
+    },
+    {
+      "character": "jc",
+      "content": "It is.\nHello!\nOr should I say... Hell-ho-ho-ho!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "You shouldn't.\n\nWhat brings you to the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.) today, Jonathan?"
+    },
+    {
+      "character": "jc",
+      "content": "I just thought I'd drop in and visit the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.) to remind myself about one of the things that I am the man of!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Oh! Haha. I thought you were the inventor of the Manually Integrated Rocket Transport Harness (M.I.R.T.H.), not the founder and CEO of the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.)."
+    },
+    {
+      "character": "jc",
+      "content": "That's a common misconception! Within the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.), we do use the Manually Integrated Rocket Transport Harness (M.I.R.T.H.) for short trips between our larger vehicles (Manned Integrated Rocket Transit Hardware (M.I.R.T.H.)), but I didn't invent the Manually Integrated Rocket Transport Harness (M.I.R.T.H.)."
+    },
+    {
+      "character": "shop-owner",
+      "content": "Ok."
+    },
+    {
+      "character": "shop-owner",
+      "content": "So are you here to buy upgrades by selecting them from the shelves to view the upgrade and then pressing \"Purchase\"? Or are you just browsing by viewing the upgrades and pressing \"Back\"?"
+    },
+    {
+      "character": "jc",
+      "content": "You already asked me what brought me here. I answered you: \"I just thought I'd drop in and visit the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.) to remind myself about one of the things that I am the man of!\""
+    },
+    {
+      "character": "shop-owner",
+      "content": "I see. That seemed a little contrived. I thought you were just being silly. Anyway. Wait — \"one of the things\" you're the man of? What other thing are you the man of?"
+    },
+    {
+      "character": "jc",
+      "content": "Why, I'm a man of mirth of course! Ha, ha, ha, ha, ha!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Oh! Ha, ha, ha, ha, ha!"
+    },
+    {
+      "character": "jc",
+      "content": "Ha, ha, ha! Ho, ho, ho!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Ha, ha."
+    },
+    {
+      "character": "jc",
+      "content": "HO HO HO!!!!!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Hehe."
+    }
+  ],
+  "ambient": [
+    [
+      {
+        "character": "shop-owner",
+        "content": "Back so soon?"
+      },
+      {
+        "character": "jc",
+        "content": "I am"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Nice! What are you looking for?"
+      },
+      {
+        "character": "jc",
+        "content": "Stop asking me so many questions."
+      }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "Your white crocs may seem a little odd."
+      },
+      {
+        "character": "jc",
+        "content": "Oh?"
+      },
+      {
+        "character": "shop-owner",
+        "content": "But your giving heart is the perfect nod!"
+      },
+      {
+        "character": "jc",
+        "content": "I don't understand what that means at all."
+      }
+    ]
+  ]
+}
