@@ -254,18 +254,27 @@
   let dialogueData = null;
   let scene = 'flight';       // flight | intro | hub | launcher | shop
   let transitioning = false;
+  let launcherEntryBlocked = false; // set on exit so the stairs don't bounce him back in
   const player = { x: W/2, facing: 1, walking: false, jumpH: 0, jumpV: 0, airborne: false };
-  const PLATFORM_X = 600, SHOP_DOOR_X = 140;
-  const PLATFORM_H = 46, STEP_COUNT = 4, STEP_W = 22, STEP_H = 9;
-  // Height above the ground for the launcher platform and its stairs.
+  const PLATFORM_X = 545, SHOP_DOOR_X = 140;
+  // Shared launcher layout in the 960x540 grid. Both the focus view and the
+  // hub draw this same assembly, just at different scales.
+  const GRID = { ground: 438, walkY: 330, walkL: 150, walkR: 560, gapL: 440, gapR: 500,
+    stairW: 22, stairH: 18, stairN: 6, plinthL: 150, plinthR: 560 };
+  const HUB_K = 0.55;
+  const HUB_OX = 341.5;
+  const HUB_OY = GROUND - GRID.ground * HUB_K;
+  function hubSurfaceY(gy) { return gy * HUB_K + HUB_OY; }
   function floorHeightAt(x) {
-    const d = Math.abs(x - PLATFORM_X);
-    if (d <= 70) return PLATFORM_H;
-    const i = Math.ceil((d - 70) / STEP_W); // 1 = step next to the platform
-    if (i > STEP_COUNT) return 0;
-    return PLATFORM_H - i * STEP_H;
+    const gx = (x - HUB_OX) / HUB_K;
+    if (gx >= GRID.walkL && gx <= GRID.walkR) return GROUND - hubSurfaceY(GRID.walkY);
+    let i = -1;
+    if (gx < GRID.walkL && gx >= GRID.walkL - GRID.stairN*GRID.stairW) i = Math.floor((GRID.walkL - gx) / GRID.stairW);
+    else if (gx > GRID.walkR && gx <= GRID.walkR + GRID.stairN*GRID.stairW) i = Math.floor((gx - GRID.walkR) / GRID.stairW);
+    if (i >= 0 && i < GRID.stairN) return GROUND - hubSurfaceY(GRID.ground - (GRID.stairN - i) * GRID.stairH);
+    return 0;
   }
-  const snowFlakes = Array.from({length:140}, () => ({
+    const snowFlakes = Array.from({length:140}, () => ({
     x: Math.random()*W, y: Math.random()*H, r: .8+Math.random()*2.2,
     speed: 1+Math.random()*1.8, drift: (Math.random()-.5)*.8
   }));
@@ -514,8 +523,9 @@
     drawSkyAndClouds();
     drawGroundStrip();
     // The launcher stays behind Jonathan as he leaves it.
+    const { k, offsetX, offsetY } = launcherTransform();
     ctx.save(); ctx.translate(0, cameraY);
-    drawSteamLauncher();
+    drawLauncherAssembly(k, offsetX, offsetY);
     ctx.restore();
     particles.forEach(p => {
       ctx.globalAlpha=Math.max(0,p.life/25); ctx.fillStyle=p.color;
@@ -578,32 +588,7 @@
   }
 
   function drawLauncherModule() {
-    const top = GROUND - PLATFORM_H;
-    ctx.fillStyle = '#3a4a66';
-    ctx.fillRect(PLATFORM_X-54, top, 12, GROUND-top);
-    ctx.fillRect(PLATFORM_X+42, top, 12, GROUND-top);
-    // Steps on both sides.
-    for (let i = 1; i <= STEP_COUNT; i++) {
-      const h = PLATFORM_H - i * STEP_H;
-      const leftX = PLATFORM_X - 70 - i * STEP_W;
-      const rightX = PLATFORM_X + 70 + (i - 1) * STEP_W;
-      for (const sx of [leftX, rightX]) {
-        ctx.fillStyle = '#3a4a66'; ctx.fillRect(sx, GROUND - h, STEP_W, h);
-        ctx.fillStyle = '#8fa6c8'; ctx.fillRect(sx, GROUND - h, STEP_W, 3);
-      }
-    }
-    ctx.fillStyle = '#52668e'; ctx.fillRect(PLATFORM_X-70, top-8, 140, 12);
-    ctx.fillStyle = '#8fa6c8'; ctx.fillRect(PLATFORM_X-70, top-8, 140, 4);
-    ctx.fillStyle = '#ffd166';
-    for (let i = 0; i < 4; i++) ctx.fillRect(PLATFORM_X-56+i*30, top+6, 14, 4);
-    ctx.fillStyle = '#2b3a55'; ctx.fillRect(PLATFORM_X+34, top-44, 32, 36);
-    ctx.fillStyle = Math.floor(performance.now()/500) % 2 ? '#6fe0a3' : '#2f6b4d';
-    ctx.beginPath(); ctx.arc(PLATFORM_X+50, top-26, 5, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = Math.floor(performance.now()/400) % 2 ? '#f36b50' : '#5a2a24';
-    ctx.beginPath(); ctx.arc(PLATFORM_X-56, top-18, 4, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#dfe9ff'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('LAUNCH', PLATFORM_X, top+34);
-    ctx.textAlign = 'start';
+    drawLauncherAssembly(HUB_K, HUB_OX, HUB_OY);
   }
 
   function drawHub() {
@@ -620,7 +605,18 @@
   // a reciprocating arm that compresses the pneumatic cylinder.
   // The flywheel turns at constant speed; the vertical mechanism follows the
   // meter's eased timing (the piston/arm track the pressure value).
-  let flyAngle = 0;
+  let flyAngle = 0, flySpeed = 0, padLocked = false;
+  const FLY_RATE = Math.PI / (60 * POWER_SWEEP_SECONDS);
+  // After Jonathan leaves, the flywheel and piston coast to a stop.
+  function updateLauncherCoast(dt) {
+    if (scene === 'launcher' && aiming) return; // the pressure meter drives it
+    if (flySpeed > 0) {
+      flyAngle = (flyAngle + flySpeed*dt) % (Math.PI*2);
+      flySpeed *= Math.pow(0.94, dt);
+      if (flySpeed < 0.002) flySpeed = 0;
+    }
+    if (powerLevel > 0) powerLevel = Math.max(0, powerLevel - powerLevel * 0.03 * dt - 0.05 * dt);
+  }
   const launcherPressure = () => powerLevel / 100;
   function roundRect(x, y, w, h, r, fill, stroke) {
     ctx.beginPath();
@@ -632,9 +628,9 @@
   // Stage 1: horizontal slider-crank. Stage 2: a fixed link turns the horizontal
   // stroke into vertical motion of the piston. Every link keeps its length.
   const LAY = {
-    WX: 200, WY: 350, CRANK_R: 22, ROD_L: 150, FLY_R: 52, GUIDE_Y: 350,
-    VX: 418, LINK_L: 95, ROD_OFFSET: 80, HEAD_OFFSET: 60,
-    SCALE: 0, OFFSET_Y: 0,
+    WX: 240, WY: 320, CRANK_R: 22, ROD_L: 150, FLY_R: 52, GUIDE_Y: 320,
+    VX: 470, LINK_L: 110, ROD_OFFSET: 80, HEAD_OFFSET: 60,
+    PLINTH_X: 150, PLINTH_W: 410,
   };
   function launcherGeometry() {
     const th = flyAngle;
@@ -648,19 +644,27 @@
   }
   function launcherTransform() {
     const k = W/960 * 1.15;
-    return { k, offsetY: GROUND - 438*k };
+    // Centre the piston (LAY.VX) in the canvas rather than the assembly's left edge.
+    return { k, offsetX: W/2 - LAY.VX*k, offsetY: GROUND - 438*k };
   }
   // Where Jonathan stands on the launcher, in canvas coordinates.
   function launcherPlatform() {
-    const { k, offsetY } = launcherTransform();
-    return { x: LAY.VX * k, y: launcherGeometry().platformY * k + offsetY };
+    const { k, offsetX, offsetY } = launcherTransform();
+    return { x: LAY.VX * k + offsetX, y: launcherGeometry().platformY * k + offsetY };
   }
 
-  function drawSteamLauncher() {
+  function drawStaircase(x, y, steps, stepW, stepH, dir) {
+    for (let i = 0; i < steps; i++) {
+      const h = (steps - i) * stepH; // tallest step nearest the machine
+      const sx = dir > 0 ? x + i*stepW : x - (i + 1)*stepW;
+      ctx.fillStyle = '#3a4a66'; ctx.fillRect(sx, y - h, stepW, h);
+      ctx.fillStyle = '#8fa6c8'; ctx.fillRect(sx, y - h, stepW, 3);
+    }
+  }
+  function drawLauncherAssembly(k, ox, oy) {
     ctx.save();
-    const { k, offsetY } = launcherTransform();
+    ctx.translate(ox, oy);
     ctx.scale(k, k);
-    ctx.translate(0, offsetY/k);
 
     const p = launcherPressure();
     const g = launcherGeometry();
@@ -668,48 +672,61 @@
           COPPER = '#b87333', COPPER_D = '#6f4420',
           IRON = '#2b2830', IRON_L = '#47434d',
           WOOD = '#4a2f1c', WOOD_L = '#6b4526', CREAM = '#f2e6c8';
+    const GROUND_G = 438;
+    const X0 = LAY.PLINTH_X, X1 = LAY.PLINTH_X + LAY.PLINTH_W;
 
-    // ---- plinth ----
-    roundRect(120, 432, 700, 42, 8, WOOD, BRASS_D);
-    roundRect(120, 432, 700, 7, 3, WOOD_L);
-    ctx.fillStyle = BRASS;
-    for (let i = 0; i < 18; i++) { ctx.beginPath(); ctx.arc(144 + i*38, 458, 3, 0, Math.PI*2); ctx.fill(); }
+    // ---- staircases either side ----
+    drawStaircase(X0, GROUND_G, GRID.stairN, GRID.stairW, GRID.stairH, -1);
+    drawStaircase(X1, GROUND_G, GRID.stairN, GRID.stairW, GRID.stairH, 1);
 
-    // ---- copper boiler ----
-    roundRect(560, 372, 150, 60, 26, COPPER, COPPER_D);
-    for (const bx of [588, 640, 692]) {
-      ctx.fillStyle = BRASS; ctx.fillRect(bx-3, 372, 9, 60);
-      ctx.fillStyle = COPPER_D; ctx.fillRect(bx+4, 372, 2, 60);
+    // ---- walkway platform, with a gap above the piston ----
+    for (const [a, b] of [[GRID.walkL, GRID.gapL], [GRID.gapR, GRID.walkR]]) {
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(a, GRID.walkY, b-a, 10);
+      ctx.fillStyle = '#8a6d1d'; ctx.fillRect(a, GRID.walkY, b-a, 3);
     }
-    ctx.fillStyle = BRASS_L; ctx.fillRect(572, 378, 124, 5);
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(GRID.gapL-8, GRID.walkY-4, 8, 6);
+    ctx.fillRect(GRID.gapR, GRID.walkY-4, 8, 6);
+
+    // ---- plinth (shorter) ----
+    roundRect(X0, 432, LAY.PLINTH_W, 42, 8, WOOD, BRASS_D);
+    roundRect(X0, 432, LAY.PLINTH_W, 7, 3, WOOD_L);
     ctx.fillStyle = BRASS;
-    for (let i = 0; i < 7; i++) { ctx.beginPath(); ctx.arc(574 + i*20, 420, 2.5, 0, Math.PI*2); ctx.fill(); }
+    for (let i = 0; i < 11; i++) { ctx.beginPath(); ctx.arc(X0 + 24 + i*38, 458, 3, 0, Math.PI*2); ctx.fill(); }
 
-    // ---- pipework ----
+    // ---- pressure tank between flywheel and piston chamber ----
+    roundRect(300, 356, 120, 80, 26, COPPER, COPPER_D);
+    for (const bx of [330, 390]) {
+      ctx.fillStyle = BRASS; ctx.fillRect(bx-3, 356, 9, 80);
+      ctx.fillStyle = COPPER_D; ctx.fillRect(bx+4, 356, 2, 80);
+    }
+    ctx.fillStyle = BRASS_L; ctx.fillRect(312, 362, 96, 5);
+    ctx.fillStyle = BRASS;
+    for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(316 + i*20, 424, 2.5, 0, Math.PI*2); ctx.fill(); }
+
+    // ---- pipe from tank into the piston chamber ----
     ctx.strokeStyle = BRASS_D; ctx.lineWidth = 12; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(566, 392); ctx.lineTo(470, 392); ctx.lineTo(470, 410); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(418, 380); ctx.lineTo(440, 380); ctx.lineTo(440, 344); ctx.lineTo(452, 344); ctx.stroke();
     ctx.strokeStyle = BRASS; ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(566, 392); ctx.lineTo(470, 392); ctx.lineTo(470, 410); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(418, 380); ctx.lineTo(440, 380); ctx.lineTo(440, 344); ctx.lineTo(452, 344); ctx.stroke();
 
-    // ---- pressure gauge ----
-    const gx = 770, gy = 330;
-    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(gx, gy, 44, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = BRASS;   ctx.beginPath(); ctx.arc(gx, gy, 39, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = CREAM;   ctx.beginPath(); ctx.arc(gx, gy, 32, 0, Math.PI*2); ctx.fill();
-    ctx.strokeStyle = IRON; ctx.lineWidth = 2;
+    // ---- pressure gauge on the tank (even 10px offsets) ----
+    const gx = 380, gy = 396, gr = 30;
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(gx, gy, gr+6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS;   ctx.beginPath(); ctx.arc(gx, gy, gr+2, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = CREAM;   ctx.beginPath(); ctx.arc(gx, gy, gr-4, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = IRON; ctx.lineWidth = 1.6;
     for (let i = 0; i <= 10; i++) {
       const a = Math.PI*.75 + i*Math.PI*1.5/10;
       ctx.beginPath();
-      ctx.moveTo(gx + Math.cos(a)*24, gy + Math.sin(a)*24);
-      ctx.lineTo(gx + Math.cos(a)*29, gy + Math.sin(a)*29);
+      ctx.moveTo(gx + Math.cos(a)*(gr-10), gy + Math.sin(a)*(gr-10));
+      ctx.lineTo(gx + Math.cos(a)*(gr-5), gy + Math.sin(a)*(gr-5));
       ctx.stroke();
     }
     const ga = Math.PI*.75 + p*Math.PI*1.5;
-    ctx.strokeStyle = '#a8171f'; ctx.lineWidth = 3; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ga)*25, gy + Math.sin(ga)*25); ctx.stroke();
-    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 5, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = IRON; ctx.font = 'bold 9px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText('PRESSURE', gx, gy + 50);
+    ctx.strokeStyle = '#a8171f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ga)*(gr-9), gy + Math.sin(ga)*(gr-9)); ctx.stroke();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI*2); ctx.fill();
 
     // ---- supports ----
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.WX-16, LAY.WY+20, 32, 432-(LAY.WY+20));
@@ -738,8 +755,8 @@
     ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 6, 0, Math.PI*2); ctx.fill();
 
     // ---- horizontal guide ----
-    ctx.fillStyle = IRON; ctx.fillRect(232, LAY.GUIDE_Y-10, 160, 6); ctx.fillRect(232, LAY.GUIDE_Y+6, 160, 6);
-    ctx.fillStyle = IRON_L; ctx.fillRect(232, LAY.GUIDE_Y-10, 160, 2); ctx.fillRect(232, LAY.GUIDE_Y+6, 160, 2);
+    ctx.fillStyle = IRON; ctx.fillRect(256, LAY.GUIDE_Y-10, 170, 6); ctx.fillRect(256, LAY.GUIDE_Y+6, 170, 6);
+    ctx.fillStyle = IRON_L; ctx.fillRect(256, LAY.GUIDE_Y-10, 170, 2); ctx.fillRect(256, LAY.GUIDE_Y+6, 170, 2);
 
     // ---- connecting rod (fixed length) ----
     ctx.strokeStyle = IRON; ctx.lineWidth = 13; ctx.lineCap = 'round';
@@ -763,8 +780,8 @@
     ctx.beginPath(); ctx.moveTo(g.crossX, LAY.GUIDE_Y); ctx.lineTo(LAY.VX, g.sliderY); ctx.stroke();
 
     // ---- vertical guide + slider ----
-    ctx.fillStyle = IRON; ctx.fillRect(LAY.VX-24, 380, 6, 90); ctx.fillRect(LAY.VX+18, 380, 6, 90);
-    ctx.fillStyle = IRON_L; ctx.fillRect(LAY.VX-18, 380, 4, 90); ctx.fillRect(LAY.VX+14, 380, 4, 90);
+    ctx.fillStyle = IRON; ctx.fillRect(LAY.VX-24, 352, 6, 118); ctx.fillRect(LAY.VX+18, 352, 6, 118);
+    ctx.fillStyle = IRON_L; ctx.fillRect(LAY.VX-18, 352, 4, 118); ctx.fillRect(LAY.VX+14, 352, 4, 118);
     ctx.fillStyle = IRON;  ctx.fillRect(LAY.VX-16, g.sliderY-8, 32, 16);
     ctx.fillStyle = BRASS; ctx.fillRect(LAY.VX-12, g.sliderY-5, 24, 10);
     ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.VX, g.sliderY, 4, 0, Math.PI*2); ctx.fill();
@@ -774,18 +791,17 @@
     ctx.beginPath(); ctx.moveTo(LAY.VX, g.sliderY); ctx.lineTo(LAY.VX, g.platformY); ctx.stroke();
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.VX-17, g.headY-10, 34, 20);
     ctx.fillStyle = BRASS;  ctx.fillRect(LAY.VX-17, g.headY-4, 34, 8);
-    // the surface Jonathan stands on
     ctx.fillStyle = BRASS_D; ctx.fillRect(LAY.VX-20, g.platformY, 40, 8);
     ctx.fillStyle = BRASS;   ctx.fillRect(LAY.VX-20, g.platformY, 40, 4);
 
-    // ---- cylinder ----
-    roundRect(LAY.VX-20, 305, 40, 115, 6, BRASS_D, BRASS);
-    ctx.fillStyle = '#241a10'; ctx.fillRect(LAY.VX-14, 312, 28, 100);
+    // ---- piston chamber ----
+    roundRect(LAY.VX-20, 300, 40, 110, 6, BRASS_D, BRASS);
+    ctx.fillStyle = '#241a10'; ctx.fillRect(LAY.VX-14, 307, 28, 96);
     ctx.fillStyle = BRASS;
-    ctx.fillRect(LAY.VX-22, 303, 44, 8);
-    ctx.fillRect(LAY.VX-22, 382, 44, 8);
-    ctx.fillRect(LAY.VX-18, 410, 36, 10);
-    ctx.fillStyle = BRASS_L; ctx.fillRect(LAY.VX-17, 312, 5, 100);
+    ctx.fillRect(LAY.VX-22, 298, 44, 8);
+    ctx.fillRect(LAY.VX-22, 372, 44, 8);
+    ctx.fillRect(LAY.VX-18, 400, 36, 10);
+    ctx.fillStyle = BRASS_L; ctx.fillRect(LAY.VX-17, 307, 5, 96);
 
     // ---- steam puffs ----
     const t = performance.now()/1000;
@@ -793,24 +809,56 @@
       const u = (t*.5 + i*.33) % 1;
       ctx.globalAlpha = (1-u)*.35;
       ctx.fillStyle = '#eef3f2';
-      ctx.beginPath(); ctx.arc(LAY.VX - 30 - u*24, 300 - u*40, 6 + u*12, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(LAY.VX - 30 - u*24, 295 - u*40, 6 + u*12, 0, Math.PI*2); ctx.fill();
     }
     ctx.globalAlpha = 1;
 
     // ---- plaque ----
-    roundRect(330, 482, 300, 24, 4, IRON, BRASS_D);
-    ctx.fillStyle = CREAM; ctx.font = 'bold 12px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText('CHRISTMAS ASCENT APPARATUS · No. 01', 480, 498);
+    roundRect(215, 482, 270, 24, 4, IRON, BRASS_D);
+    ctx.fillStyle = CREAM; ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('CHRISTMAS ASCENT APPARATUS · No. 01', 350, 498);
     ctx.textAlign = 'start';
     ctx.restore();
+  }
+  // The chamber's frame and tinted glass sit in front of Jonathan, so he reads
+  // as being inside the piston looking out through a window.
+  function drawPistonChamberFront(k, ox, oy) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(k, k);
+    ctx.fillStyle = 'rgba(18, 12, 7, 0.5)'; // glass tint over whatever is inside
+    ctx.fillRect(LAY.VX-14, 307, 28, 96);
+    ctx.fillStyle = '#8a6d1d';
+    ctx.fillRect(LAY.VX-22, 298, 44, 8);   // top
+    ctx.fillRect(LAY.VX-22, 372, 44, 8);   // middle band
+    ctx.fillRect(LAY.VX-20, 300, 4, 110);  // left side
+    ctx.fillRect(LAY.VX+16, 300, 4, 110);  // right side
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(LAY.VX-22, 298, 44, 3);
+    ctx.fillRect(LAY.VX-20, 300, 2, 110);
+    ctx.fillRect(LAY.VX+18, 300, 2, 110);
+    ctx.restore();
+  }
+  function launcherWalkY() {
+    const { k, offsetY } = launcherTransform();
+    return GRID.walkY * k + offsetY;
+  }
+  function launcherWalkEdges() {
+    const { k, offsetX } = launcherTransform();
+    // Left edge reaches the top step of the staircase, so backing out means
+    // walking off the platform and onto the stairs.
+    return { left: (GRID.walkL - GRID.stairW) * k + offsetX, right: GRID.walkR * k - 12 + offsetX };
   }
   function drawLauncherView() {
     drawSkyAndClouds();
     drawGroundStrip();
-    drawSteamLauncher();
-    // Jonathan rides the piston platform; launching starts him from here.
-    const plat = launcherPlatform();
-    drawPlayer(86, plat.x, 1, 0, false, false, plat.y);
+    const { k, offsetX, offsetY } = launcherTransform();
+    drawLauncherAssembly(k, offsetX, offsetY);
+    // Jonathan walks along the platform; the piston is his launchpad.
+    // Once in position he rides the pad up and down with the piston.
+    const feetY = aiming ? launcherPlatform().y : launcherWalkY();
+    drawPlayer(86, player.x, player.facing, 0, player.walking, false, feetY);
+    drawPistonChamberFront(k, offsetX, offsetY);
     drawWeatherFront();
     drawVignette(.5);
   }
@@ -951,7 +999,7 @@
       scene = 'hub';
       // Back outside the shop, facing right. Require a key release before
       // the door can trigger again, so holding left doesn't bounce him back in.
-      player.x = SHOP_DOOR_X + 80; player.facing = 1;
+      player.x = SHOP_DOOR_X + 25; player.facing = 1; // just right of the shop door
       shopReentryBlocked = true;
       player.walking = false;
       player.jumpH = floorHeightAt(player.x); player.jumpV = 0; player.airborne = false;
@@ -1034,40 +1082,78 @@
     updateJumpPhysics(dt, floorH);
     if (!left) shopReentryBlocked = false;
     if (player.x <= SHOP_DOOR_X) { if (!shopReentryBlocked) { enterShop(); return; } }
-    if (floorH >= PLATFORM_H && !player.airborne) { enterLauncher(); return; }
+    // The focus view opens when he reaches the top of the left-hand stairs.
+    // After backing out, only walking right (toward the machine) re-enters.
+    const platformH = GROUND - hubSurfaceY(GRID.walkY);
+    const stairTopX = GRID.walkL * HUB_K + HUB_OX;
+    if (player.x < stairTopX - 20) launcherEntryBlocked = false;
+    if (!player.airborne && player.x <= stairTopX && floorH >= platformH - 1 && (move > 0 || !launcherEntryBlocked)) { enterLauncher(); return; }
   }
   function enterLauncher() {
     themeAllowed = false;
     stopTheme();
     fadeTo(() => {
       scene = 'launcher';
-      aiming = true;
-      powerPhase = 0; powerDirection = 1; powerLevel = 0; flyAngle = 0;
-      startLaunchTheme();
+      aiming = false; // must walk onto the piston launchpad first
+      padLocked = false;
+      powerPhase = 0; powerDirection = 1; powerLevel = 0; flyAngle = 0; flySpeed = 0;
+      player.x = GRID.walkL * launcherTransform().k + launcherTransform().offsetX; player.facing = 1; player.walking = false; // far left of the platform
+      player.jumpH = 0; player.jumpV = 0; player.airborne = false;
       updateHud();
     });
   }
-  function exitLauncher() {
+  function exitLauncher(dir = -1) {
     aiming = false; // no launching while we fade out
     stopLaunchTheme();
     fadeTo(() => {
       scene = 'hub';
       active = false; burning = false;
       stopFlightTheme();
-      player.x = PLATFORM_X - 85; player.facing = -1; // on the top step
-      player.jumpH = 0; player.jumpV = 0; player.airborne = false;
+      // Stand on the top step of the stairs, just outside the platform edge.
+      if (dir > 0) { player.x = (GRID.walkR + GRID.stairW/2) * HUB_K + HUB_OX; player.facing = 1; }
+      else { player.x = (GRID.walkL - GRID.stairW/2) * HUB_K + HUB_OX; player.facing = -1; }
+      launcherEntryBlocked = dir < 0; // only the left exit lands on the entry trigger
+      player.jumpH = floorHeightAt(player.x); player.jumpV = 0; player.airborne = false;
       themeAllowed = true;
       playTheme();
       updateHud();
     });
   }
   function updateLauncher(dt) {
-    if (left) { exitLauncher(); return; }
-    if (!aiming) return;
+    const { k, offsetX } = launcherTransform();
+    const edges = launcherWalkEdges();
+    const padX = LAY.VX * k + offsetX;
+    // Once in position he is held centred on the pad; a fresh direction press
+    // releases him so he can step off (the machine then winds down).
+    const move = (padLocked || active) ? 0 : (right?1:0) - (left?1:0);
+    player.walking = move !== 0;
+    if (move) {
+      player.facing = move;
+      player.x = Math.max(edges.left, Math.min(edges.right, player.x + move * 2.6 * dt));
+    }
+    player.jumpH = 0; player.airborne = false;
+    if (!aiming && left && player.x <= edges.left + .5) { exitLauncher(-1); return; }
+    if (!aiming && right && player.x >= edges.right - .5) { exitLauncher(1); return; }
+
+    // The piston is the launchpad: standing on it starts the machine.
+    const onPad = Math.abs(player.x - padX) < 48;
+    if (onPad && !aiming && !active) {
+      aiming = true;
+      padLocked = true;
+      player.x = padX; // settle onto the piston before it starts moving
+      powerPhase = 0; powerDirection = 1; powerLevel = 0; flyAngle = 0;
+      startLaunchTheme();
+    } else if (!onPad && aiming && !active) {
+      aiming = false;
+      padLocked = false;
+      stopLaunchTheme();
+    }
+    if (!aiming) { updateHud(); return; }
     powerPhase += powerDirection * dt / (60 * POWER_SWEEP_SECONDS);
     if (powerPhase >= 1) { powerPhase = 1; powerDirection = -1; }
     else if (powerPhase <= 0) { powerPhase = 0; powerDirection = 1; }
-    flyAngle = (flyAngle + dt / (60 * POWER_SWEEP_SECONDS) * Math.PI) % (Math.PI * 2);
+    flySpeed = FLY_RATE;
+    flyAngle = (flyAngle + flySpeed*dt) % (Math.PI * 2);
     powerLevel = POWER_EASE(powerPhase) * 100;
     updateHud();
   }
@@ -1090,6 +1176,7 @@
   }
   function update(dt) {
     if (!gameStarted || paused || transitioning) return;
+    updateLauncherCoast(dt);
     if (scene === 'intro' || scene === 'hub') { updateHub(dt); return; }
     if (scene === 'shop') { updateShop(dt); return; }
     if (scene === 'launcher') { updateLauncher(dt); return; }
@@ -1264,8 +1351,8 @@
       e.preventDefault();
       if(scene === 'hub' || scene === 'shop'){ hubJump(); return; }
       if(aiming)launch();setBurn(true);}
-    if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);if(scene==='launcher')exitLauncher();}
-    if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);}
+    if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
+    if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
     if(e.code==='ArrowDown'){e.preventDefault();setDown(true);}
   });
   window.addEventListener('keyup',e=>{
@@ -1461,7 +1548,7 @@
     }
   }
 
-  const menuTheme = new Audio('music/intro-theme.mp3');
+  const menuTheme = new Audio('music/man-of-mirth/jolly.mp3');
   menuTheme.loop = true;
   menuTheme.volume = 0.45;
   let audioCtx = null;
@@ -1472,8 +1559,8 @@
   // Themes are fetched once, decoded, and played as looping buffer sources.
   const FLIGHT_THEME_OFFSET = 57.975; // seconds into flight-theme for the first pass
   function makeTrack(src, volume) { return { src, volume, buffer:null, loading:null, source:null }; }
-  const launchTrack = makeTrack('./music/launch-theme.wav', 0.4);
-  const flightTrack = makeTrack('./music/flight-theme.mp3', 0.4);
+  const launchTrack = makeTrack('./music/flying-rocket-jonathan/launcher-loop.wav', 0.4);
+  const flightTrack = makeTrack('./music/flying-rocket-jonathan/main.mp3', 0.4);
   function loadTrack(track) {
     if (track.buffer) return Promise.resolve(track.buffer);
     if (!track.loading) {
@@ -1551,9 +1638,9 @@
     { url: 'santa-sprite.png', type: 'image' },
     { url: 'fonts/molle.woff2', type: 'font' },
     { url: 'dialogue.json', type: 'json' },
-    { url: 'music/intro-theme.mp3', type: 'audio' },
-    { url: 'music/launch-theme.wav', type: 'audio', track: launchTrack },
-    { url: 'music/flight-theme.mp3', type: 'audio', track: flightTrack },
+    { url: 'music/man-of-mirth/jolly.mp3', type: 'audio' },
+    { url: 'music/flying-rocket-jonathan/launcher-loop.wav', type: 'audio', track: launchTrack },
+    { url: 'music/flying-rocket-jonathan/main.mp3', type: 'audio', track: flightTrack },
   ];
   function setLoadingProgress(fraction) {
     const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
