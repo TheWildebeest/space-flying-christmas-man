@@ -93,6 +93,13 @@ One IIFE in `index.html`:
 - Lightning doesn't hit Jonathan yet (visual only).
 - The tutorial character is a DOM element; the game is canvas.
 
+## Features
+
+| Title | Description | Done |
+|---|---|---|
+| Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ❌ |
+<!-- |---|---|---| -->
+
 ## Bugs
 
 | Title | Description | Fixed |
@@ -102,8 +109,9 @@ One IIFE in `index.html`:
 | Snowfall changes direction with character | When moving left or right, the snow moves in the same direction instead of falling vertically. | ❌ |
 | Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ❌ |
 | Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ❌ |
+<!-- |---|---|---| -->
 
-## TODO
+## TODO - misc
 
 - **Single character atlas:** once all movements and sprites are final, pack the idle / walk / jump frames into one atlas and switch states by moving `background-position` only. Swapping `background-image` can blank a frame while the browser decodes the new sheet; the atlas removes that class of flicker for good.
 
