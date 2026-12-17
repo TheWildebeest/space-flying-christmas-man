@@ -64,10 +64,12 @@
   #tutorial-play.visible { opacity:1; pointer-events:auto; }
   #menu-screen { position:absolute; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; }
   #menu-screen.hidden { display:none; }
-  .menu-card { display:flex; flex-direction:column; align-items:center; gap:16px;
-    padding:22px 28px; border-radius:18px; background:#17345ce6; border:1px solid #52668e;
-    box-shadow:0 12px 40px #0006; max-width:90%; }
-  #menu-image { height:clamp(120px, 24vh, 240px); width:auto; filter:drop-shadow(0 8px 18px #0006); }
+  #menu-scrim { position:absolute; inset:0; z-index:1; background:#0d173099; transition:opacity .35s ease; }
+  #menu-scrim.off { opacity:0; }
+  .menu-card { position:absolute; left:26px; bottom:26px;
+    display:flex; flex-direction:column; align-items:flex-start; gap:12px; }
+  #menu-image { position:absolute; bottom:0; left:50%; transform:translateX(-50%);
+    height:80%; width:auto; filter:drop-shadow(0 8px 18px #0006); }
   #title-block { position:absolute; top:14px; left:24px; z-index:2; max-width:62%; pointer-events:none;
     display:flex; flex-direction:column; align-items:flex-start; }
   #game-title { font-family:'Molle', Georgia, serif; font-style:italic; font-weight:400;
@@ -82,7 +84,7 @@
     text-shadow:.05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff,
       .035em .035em 0 #fff, -.035em .035em 0 #fff, .035em -.035em 0 #fff, -.035em -.035em 0 #fff; }
   #game-subtitle.show { opacity:1; }
-  .menu-buttons { display:flex; gap:12px; }
+  .menu-buttons { display:flex; flex-direction:column; gap:12px; }
   #menu-tutorial { background:#344b70; color:#fff; font-size:18px; padding:14px 22px; }
   #menu-play { background:#ffd166; color:#253047; font-size:18px; padding:14px 30px; }
   #pause-screen { position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center;
@@ -144,6 +146,7 @@
         </svg>
       </div></div>
       <div id="tutorial-props"></div>
+      <div id="menu-scrim"></div>
       <div id="title-block">
         <div id="game-title">Jonathan Christmas</div>
         <div id="game-subtitle">a man of mirth</div>
@@ -196,8 +199,8 @@
       <img id="celebrate-image" src="sprites/jc-main.webp" alt="Santa celebrating">
       <button id="tutorial-play" disabled>▶ PLAY</button>
       <div id="menu-screen">
+        <img id="menu-image" src="sprites/jc-main.webp" alt="Jonathan Christmas">
         <div class="menu-card">
-          <img id="menu-image" src="sprites/jc-main.webp" alt="Jonathan Christmas">
           <div class="menu-buttons">
             <button id="menu-tutorial">Tutorial</button>
             <button id="menu-play">Play</button>
@@ -808,7 +811,7 @@
   // ---- Shop: walk in, chat with the owner, click the wall items ----------
   let shopWelcomePlayed = false, shopReentryBlocked = false, shopExitBlocked = false;
   const shopPlayedAmbient = new Set();
-  let dialogueLines = [], dialogueIndex = 0, dialogueOpen = false;
+  let dialogueLines = [], dialogueIndex = 0, dialogueOpen = false, dialogueOnClose = null;
   const SPEAKERS = { 'shop-owner': 'Shop Owner', jc: 'Jonathan Christmas' };
 
   function enterShop() {
@@ -851,9 +854,9 @@
     else lines = pickAmbientLines();
     openDialogue(lines);
   }
-  function openDialogue(lines) {
+  function openDialogue(lines, onClose = null) {
     if (!lines || !lines.length) return;
-    dialogueLines = lines; dialogueIndex = 0; dialogueOpen = true;
+    dialogueLines = lines; dialogueIndex = 0; dialogueOpen = true; dialogueOnClose = onClose;
     player.walking = false;
     $('dialogue-box').classList.remove('hidden');
     renderDialogue();
@@ -875,6 +878,9 @@
     dialogueOpen = false;
     dialogueLines = []; dialogueIndex = 0;
     $('dialogue-box').classList.add('hidden');
+    const onClose = dialogueOnClose;
+    dialogueOnClose = null;
+    if (onClose) onClose();
   }
   function updateJumpPhysics(dt, floorH) {
     if (player.airborne) {
@@ -1117,7 +1123,10 @@
     if(e.code==='Enter'){
       if(dialogueOpen){e.preventDefault();advanceDialogue();return;}
       if(tutorial.isActive() && $('tutorial-chat').classList.contains('show')){
-        e.preventDefault(); openDialogue([{ character:'jc', content:'Ho ho ho!' }]); return;
+        e.preventDefault(); $('tutorial-chat').classList.remove('show');
+        openDialogue([{ character:'jc', content:'Ho ho ho!' }],
+          () => { if (tutorial.isActive()) tutorial.showPlay(); });
+        return;
       }
       if(scene === 'shop'){e.preventDefault(); startShopDialogue(); return;}
     }
@@ -1154,7 +1163,7 @@
     const moveText = $('tutorial-move'), jumpText = $('tutorial-jump');
     const SHEETS = {
       idle: { url:'sprites/jc-idle.png', cols:4, rows:4, frames:16, ms:120 },
-      walk: { url:'sprites/jc-walk.png', cols:4, rows:4, frames:16, ms:75 },
+      walk: { url:'sprites/jc-walk.png', cols:4, rows:4, frames:16, ms:40 },
       jump: { url:'sprites/jc-jump.png', cols:4, rows:4, frames:16, ms:35 },
     };
     const held = { left:false, right:false };
@@ -1213,7 +1222,7 @@
     }
     function jumpFrames(fx) {
       const tf = y => `translate(-50%, ${y}px) scaleX(${fx})`;
-      return [{ transform:tf(0) }, { transform:tf(-130) }, { transform:tf(0) }];
+      return [{ transform:tf(0) }, { transform:tf(-440) }, { transform:tf(0) }]; // ~one body height, like in-game
     }
     function jump() {
       if (!arrived || jumping) return;
@@ -1229,8 +1238,6 @@
         setChar(dir === 0 ? 'idle' : 'walk');
         if (moveDone && !jumped) {
           jumped = true;
-          playBtn.disabled = false;
-          playBtn.classList.add('visible');
           $('tutorial-chat').classList.add('show');
         }
       };
@@ -1238,6 +1245,10 @@
     return {
       isActive: () => active,
       press, release, jump,
+      showPlay() {
+        playBtn.disabled = false;
+        playBtn.classList.add('visible');
+      },
       start() {
         if (active) return;
         active = true;
@@ -1268,8 +1279,8 @@
     strip.appendChild(strip.firstElementChild.cloneNode(true)));
   let sceneryDir = 0;
   const hillLayers = [
-    { strip: document.querySelector('#tutorial-hills .hill-strip'), seconds: 70 },
-    { strip: document.querySelector('#tutorial-snow .hill-strip'), seconds: 24 },
+    { strip: document.querySelector('#tutorial-hills .hill-strip'), seconds: 13.4 },
+    { strip: document.querySelector('#tutorial-snow .hill-strip'), seconds: 4.6 },
   ].map(layer => ({ ...layer, offset: 0 }));
   const propHost = $('tutorial-props');
   const allPropTemplates = [...$('prop-templates').content.querySelectorAll('.prop')];
@@ -1318,7 +1329,7 @@
     }
     propCooldown -= dt;
     if (propCooldown <= 0) { spawnProp(); propCooldown = 240 + Math.random()*120; }
-    const speed = (propHost.clientWidth / 10 / 60) * dt;
+    const speed = (propHost.clientWidth / 4.6 / 60) * dt; // same as the ground
     for (let i = activeProps.length - 1; i >= 0; i--) {
       const p = activeProps[i];
       p.x -= sceneryDir * speed;
@@ -1386,6 +1397,7 @@
   // Autoplay may be blocked until the first gesture; the Continue click is that gesture.
   function dismissMenu() {
     $('menu-screen').classList.add('hidden');
+    $('menu-scrim').classList.add('off');
     playTheme();
     getAudioCtx().resume().catch(() => {});
     loadTrack(launchTrack);
