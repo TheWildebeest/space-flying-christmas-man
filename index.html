@@ -192,6 +192,7 @@
       <div id="tutorial-santa" role="img" aria-label="Santa walking in"></div>
       <div class="tutorial-text" id="tutorial-move"><kbd>◀</kbd><kbd>▶</kbd> to move</div>
       <div class="tutorial-text" id="tutorial-jump"><kbd>␣</kbd> to jump</div>
+      <div class="tutorial-text" id="tutorial-chat"><kbd>Enter</kbd> to chat</div>
       <img id="celebrate-image" src="sprites/jc-main.webp" alt="Santa celebrating">
       <button id="tutorial-play" disabled>▶ PLAY</button>
       <div id="menu-screen">
@@ -760,6 +761,10 @@
     ctx.fillStyle = '#3a2416'; ctx.fillRect(520, GROUND-72, 180, 72);
     ctx.fillStyle = '#5a3a20'; ctx.fillRect(512, GROUND-82, 196, 14);
     drawShopOwner(612, GROUND-82);
+    if (!dialogueOpen) {
+      ctx.fillStyle = '#ffd166'; ctx.font = 'bold 11px ui-monospace, Menlo, monospace'; ctx.textAlign = 'center';
+      ctx.fillText('[Enter] to chat', 612, GROUND-150);
+    }
 
     drawPlayer(86);
     ctx.textAlign = 'start';
@@ -801,7 +806,6 @@
       player.x = 110; // just inside, beside the door
       shopExitBlocked = true; // release the key you walked in with first
       updateHud();
-      startShopDialogue();
     });
   }
   function exitShop() {
@@ -1097,7 +1101,13 @@
   window.addEventListener('keydown', (e) => {
     if(e.code==='Escape'){e.preventDefault();setPaused(!paused);return;}
     if(paused) return;
-    if(dialogueOpen && e.code==='Enter'){e.preventDefault();advanceDialogue();return;}
+    if(e.code==='Enter'){
+      if(dialogueOpen){e.preventDefault();advanceDialogue();return;}
+      if(tutorial.isActive() && $('tutorial-chat').classList.contains('show')){
+        e.preventDefault(); openDialogue([{ character:'jc', content:'Ho ho ho!' }]); return;
+      }
+      if(scene === 'shop'){e.preventDefault(); startShopDialogue(); return;}
+    }
     if(e.code==='Space'){
       if(!gameStarted){
         if(!$('menu-screen').classList.contains('hidden')) return; // let focused buttons handle it
@@ -1208,6 +1218,7 @@
           jumped = true;
           playBtn.disabled = false;
           playBtn.classList.add('visible');
+          $('tutorial-chat').classList.add('show');
         }
       };
     }
