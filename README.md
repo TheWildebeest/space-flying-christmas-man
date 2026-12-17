@@ -32,7 +32,10 @@ The game is a sequence of four views:
    - After the first jump, **PLAY** appears.
 4. **Celebration** → confetti, then the tutorial screen fades into the **game**.
 5. **Launch**: the power meter sweeps 0 → 100 → 0 with an eased curve. Press Space to launch; the value at that moment becomes the boost (0–100%).
-6. **Flight**: hold Space to burn fuel and climb, ◀ ▶ (or A/D) to steer, ↓ to settle. At the top of the arc Jonathan flips upside down and thrust only pushes downward. Landing ends the round and the meter restarts.
+6. **Flight**: hold Space to burn fuel and climb, ◀ ▶ (or A/D) to steer, ↓ to settle. At the top of the arc Jonathan flips upside down and thrust only pushes downward. Landing returns to the hub.
+7. **Hub**: Jonathan walks in between the shop (left) and the launcher (right). Walk up the stairs to reach the launcher, or into the shop door.
+8. **Shop**: Jonathan walks in, the shop owner chats with him (welcome on the first visit, then random ambient lines), and the wall items equip upgrades. Walk into the left door to leave.
+9. **Launcher**: the steam launcher with the oscillating pressure meter; Space launches, ← returns to the hub.
 
 ## Controls
 
@@ -68,6 +71,7 @@ One IIFE in `index.html`:
 | `draw()` / `drawSanta()` | Storm scene, rain, lightning, Santa sprite |
 | `updateStorm()` | Rain, lightning timing and flash |
 | `updateScenery()` | Hills, snow and props scrolling on the tutorial screen |
+| `updateShop()` / `openDialogue()` / `advanceDialogue()` | Shop walking, wall upgrades and dialogue |
 | `launch()` / `finish()` / `reset()` | Round state |
 | `startTutorial()` / `tutorial` | Tutorial screen walk-in, prompts and jump |
 | `beginCelebration()` / `startGame()` | Confetti → game start |
@@ -80,6 +84,7 @@ One IIFE in `index.html`:
 - `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-main.webp`)
 - `music/` — intro, launch and flight themes
 - `fonts/molle.woff2` — display font for the game title
+- `dialogue.json` — shop-owner dialogue (`welcome` on the first visit, `ambient` picked at random afterwards)
 - `tutorial-screen.png`, `favicon.png`, `santa-sprite.png` (in-game Santa)
 
 ## Known limitations
@@ -87,6 +92,16 @@ One IIFE in `index.html`:
 - No best-score persistence.
 - Lightning doesn't hit Jonathan yet (visual only).
 - The tutorial character is a DOM element; the game is canvas.
+
+## Bugs
+
+| Title | Description | Fixed |
+|---|---|---|
+| Gameplay music continuity | When transitioning between the launcher and the main gameplay view, or the shop and the main gameplay view, the music should pick up where it left off instead of restarting from the beginning | ❌ |
+| Floating assets | In gameplay, the shop, character, and launcher all appear floating above the ground | ❌ |
+| Snowfall changes direction with character | When moving left or right, the snow moves in the same direction instead of falling vertically. | ❌ |
+| Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ❌ |
+| Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ❌ |
 
 ## TODO
 
