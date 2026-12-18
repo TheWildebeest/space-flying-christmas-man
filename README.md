@@ -102,7 +102,9 @@ One IIFE in `index.html`:
 | More steam! | More steam, and even MORE steam when the machine is working | ❌ |
 | Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ❌ |
 | Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
-|---|---|---|
+| Collectibles | Jonathan should collect items during flight to use for purchasing upgrades | ❌ |
+| Jonathan's start position | Currently he walks to the centre of the screen. Instead I'd like for him to walk until he's just past the shop, on the snow. | ❌ |
+<!-- |---|---|---| -->
 
 ## Bugs
 
