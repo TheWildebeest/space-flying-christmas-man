@@ -813,11 +813,6 @@
     }
     ctx.globalAlpha = 1;
 
-    // ---- plaque ----
-    roundRect(215, 482, 270, 24, 4, IRON, BRASS_D);
-    ctx.fillStyle = CREAM; ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center';
-    ctx.fillText('CHRISTMAS ASCENT APPARATUS · No. 01', 350, 498);
-    ctx.textAlign = 'start';
     ctx.restore();
   }
   // The chamber's frame and tinted glass sit in front of Jonathan, so he reads
@@ -856,8 +851,9 @@
     drawLauncherAssembly(k, offsetX, offsetY);
     // Jonathan walks along the platform; the piston is his launchpad.
     // Once in position he rides the pad up and down with the piston.
-    const feetY = aiming ? launcherPlatform().y : launcherWalkY();
-    drawPlayer(86, player.x, player.facing, 0, player.walking, false, feetY);
+    const baseY = aiming ? launcherPlatform().y : launcherWalkY();
+    const feetY = baseY - player.jumpH;
+    drawPlayer(86, player.x, player.facing, player.jumpH, player.walking, player.airborne, feetY);
     drawPistonChamberFront(k, offsetX, offsetY);
     drawWeatherFront();
     drawVignette(.5);
@@ -973,8 +969,11 @@
     player.jumpH = 0; player.jumpV = 0; player.airborne = false;
     aiming = false; active = false;
     cameraX = 0; cameraY = 0;
-    themeAllowed = true;
-    playTheme();
+    themeAllowed = false;
+    stopTheme();
+    stopWind(); // fades out once the flight is over
+    stopHubAmbience();
+    startHubAmbience();
     updateHud();
   }
   // ---- Shop: walk in, chat with the owner, click the wall items ----------
@@ -986,6 +985,8 @@
   function enterShop() {
     fadeTo(() => {
       scene = 'shop';
+      stopHubAmbience();
+      shopTheme.play().catch(() => {}); // resumes where it was paused
       player.x = 62; player.facing = 1; player.walking = false;
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
       player.x = 110; // just inside, beside the door
@@ -997,6 +998,8 @@
     closeDialogue();
     fadeTo(() => {
       scene = 'hub';
+      shopTheme.pause(); // keeps its position for the next visit
+      startHubAmbience();
       // Back outside the shop, facing right. Require a key release before
       // the door can trigger again, so holding left doesn't bounce him back in.
       player.x = SHOP_DOOR_X + 25; player.facing = 1; // just right of the shop door
@@ -1061,7 +1064,8 @@
     }
   }
   function hubJump() {
-    if ((scene !== 'hub' && scene !== 'shop') || player.airborne) return;
+    if ((scene !== 'hub' && scene !== 'shop' && scene !== 'launcher') || player.airborne) return;
+    if (scene === 'launcher' && aiming) return; // on the pad, Space launches instead
     player.airborne = true;
     player.jumpV = 11;
   }
@@ -1099,11 +1103,13 @@
       powerPhase = 0; powerDirection = 1; powerLevel = 0; flyAngle = 0; flySpeed = 0;
       player.x = GRID.walkL * launcherTransform().k + launcherTransform().offsetX; player.facing = 1; player.walking = false; // far left of the platform
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
+      startWind(); // fades in over the focus view
       updateHud();
     });
   }
   function exitLauncher(dir = -1) {
     aiming = false; // no launching while we fade out
+    stopWind(); // fades out with the focus view
     stopLaunchTheme();
     fadeTo(() => {
       scene = 'hub';
@@ -1114,8 +1120,10 @@
       else { player.x = (GRID.walkL - GRID.stairW/2) * HUB_K + HUB_OX; player.facing = -1; }
       launcherEntryBlocked = dir < 0; // only the left exit lands on the entry trigger
       player.jumpH = floorHeightAt(player.x); player.jumpV = 0; player.airborne = false;
-      themeAllowed = true;
-      playTheme();
+      themeAllowed = false;
+      stopTheme();
+      stopHubAmbience();
+      startHubAmbience();
       updateHud();
     });
   }
@@ -1131,13 +1139,14 @@
       player.facing = move;
       player.x = Math.max(edges.left, Math.min(edges.right, player.x + move * 2.6 * dt));
     }
-    player.jumpH = 0; player.airborne = false;
+    if (aiming) { player.jumpH = 0; player.jumpV = 0; player.airborne = false; }
+    else updateJumpPhysics(dt, 0);
     if (!aiming && left && player.x <= edges.left + .5) { exitLauncher(-1); return; }
     if (!aiming && right && player.x >= edges.right - .5) { exitLauncher(1); return; }
 
     // The piston is the launchpad: standing on it starts the machine.
     const onPad = Math.abs(player.x - padX) < 48;
-    if (onPad && !aiming && !active) {
+    if (onPad && !aiming && !active && !player.airborne) {
       aiming = true;
       padLocked = true;
       player.x = padX; // settle onto the piston before it starts moving
@@ -1303,9 +1312,11 @@
     paused = v;
     if (paused) {
       burning=false; left=false; right=false; down=false;
+      shopTheme.pause();
       if (audioCtx) audioCtx.suspend().catch(() => {});
     } else {
       if (audioCtx) audioCtx.resume().catch(() => {});
+      if (scene === 'shop') shopTheme.play().catch(() => {});
       startLaunchTheme();
       startFlightTheme();
     }
@@ -1349,6 +1360,7 @@
         return;
       }
       e.preventDefault();
+      if(scene === 'launcher'){ if(aiming){ launch(); setBurn(true); } else hubJump(); return; }
       if(scene === 'hub' || scene === 'shop'){ hubJump(); return; }
       if(aiming)launch();setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
@@ -1548,7 +1560,7 @@
     }
   }
 
-  const menuTheme = new Audio('music/man-of-mirth/jolly.mp3');
+  const menuTheme = new Audio('music/this-generous-man/jolly.mp3');
   menuTheme.loop = true;
   menuTheme.volume = 0.45;
   let audioCtx = null;
@@ -1558,9 +1570,9 @@
   }
   // Themes are fetched once, decoded, and played as looping buffer sources.
   const FLIGHT_THEME_OFFSET = 57.975; // seconds into flight-theme for the first pass
-  function makeTrack(src, volume) { return { src, volume, buffer:null, loading:null, source:null }; }
-  const launchTrack = makeTrack('./music/flying-rocket-jonathan/launcher-loop.wav', 0.4);
-  const flightTrack = makeTrack('./music/flying-rocket-jonathan/main.mp3', 0.4);
+  function makeTrack(src, volume) { return { src, volume, buffer:null, loading:null, source:null, gain:null, fadeToken:0 }; }
+  const launchTrack = makeTrack('./music/man-of-mirth/launcher-loop.wav', 0.4);
+  const flightTrack = makeTrack('./music/man-of-mirth/main.mp3', 0.4);
   function loadTrack(track) {
     if (track.buffer) return Promise.resolve(track.buffer);
     if (!track.loading) {
@@ -1590,18 +1602,61 @@
       src.connect(gain).connect(ctx.destination);
       src.start(0, Math.max(0, Math.min(offset, buf.duration - 0.05)));
       track.source = src;
+      track.gain = gain;
     });
   }
   function stopTrack(track) {
     if (!track.source) return;
     try { track.source.stop(); } catch (e) {}
     track.source.disconnect();
+    if (track.gain) { try { track.gain.disconnect(); } catch (e) {} track.gain = null; }
     track.source = null;
   }
   const startLaunchTheme = () => startTrack(launchTrack, 0, () => gameStarted && aiming && !paused);
   const stopLaunchTheme = () => stopTrack(launchTrack);
   const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !upsideDown && !paused);
   const stopFlightTheme = () => stopTrack(flightTrack);
+
+  // ---- Ambience ----------------------------------------------------------
+  // Hub ambience is intentionally silent for now: point hubAmbience.src at a
+  // clip to bring it in.
+  const hubAmbience = makeTrack(null, 0.35);
+  const startHubAmbience = () => { if (hubAmbience.src) startTrack(hubAmbience, 0, () => gameStarted && !paused); };
+  const stopHubAmbience = () => stopTrack(hubAmbience);
+
+  // Shop music: an Audio element so a pause keeps its position for next visit.
+  const shopTheme = new Audio('music/this-generous-man/ambient.mp3');
+  shopTheme.loop = true;
+  shopTheme.volume = 0.4;
+
+  // Wind in the launcher focus view, faded in and out around the visit.
+  const windTrack = makeTrack('./sfx/wind-1.mp3', 0.25);
+  const WIND_FADE = 0.8; // seconds
+  function fadeTrack(track, to, seconds, stopAfter = false) {
+    if (!track.gain) return;
+    const token = ++track.fadeToken;
+    const now = getAudioCtx().currentTime;
+    track.gain.gain.cancelScheduledValues(now);
+    track.gain.gain.setValueAtTime(track.gain.gain.value, now);
+    track.gain.gain.linearRampToValueAtTime(to, now + seconds);
+    if (stopAfter) setTimeout(() => { if (track.fadeToken === token) stopTrack(track); }, seconds*1000);
+  }
+  function startWind() {
+    const ctx = getAudioCtx();
+    ctx.resume().catch(() => {});
+    if (windTrack.source) { fadeTrack(windTrack, windTrack.volume, WIND_FADE); return; }
+    loadTrack(windTrack).then(buf => {
+      if (!buf || windTrack.source || scene !== 'launcher') return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const gain = ctx.createGain(); gain.gain.value = 0;
+      src.connect(gain).connect(ctx.destination);
+      src.start();
+      windTrack.source = src; windTrack.gain = gain;
+      fadeTrack(windTrack, windTrack.volume, WIND_FADE);
+    });
+  }
+  function stopWind() { if (windTrack.source) fadeTrack(windTrack, 0, WIND_FADE, true); }
   let themeAllowed = true;
   const playTheme = () => { if (themeAllowed && menuTheme.paused) menuTheme.play().catch(() => {}); };
   // Autoplay may be blocked until the first gesture; the Continue click is that gesture.
@@ -1638,9 +1693,11 @@
     { url: 'santa-sprite.png', type: 'image' },
     { url: 'fonts/molle.woff2', type: 'font' },
     { url: 'dialogue.json', type: 'json' },
-    { url: 'music/man-of-mirth/jolly.mp3', type: 'audio' },
-    { url: 'music/flying-rocket-jonathan/launcher-loop.wav', type: 'audio', track: launchTrack },
-    { url: 'music/flying-rocket-jonathan/main.mp3', type: 'audio', track: flightTrack },
+    { url: 'music/this-generous-man/jolly.mp3', type: 'audio' },
+    { url: 'music/this-generous-man/ambient.mp3', type: 'audio' },
+    { url: 'sfx/wind-1.mp3', type: 'audio', track: windTrack },
+    { url: 'music/man-of-mirth/launcher-loop.wav', type: 'audio', track: launchTrack },
+    { url: 'music/man-of-mirth/main.mp3', type: 'audio', track: flightTrack },
   ];
   function setLoadingProgress(fraction) {
     const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
