@@ -280,8 +280,7 @@
   }));
   const isStormLevel = () => LEVELS[levelIndex].storm;
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
-  const POWER_EASE = cubicBezier(0.5, 0, 0.85, 0.7); // slow near 0, fast near 100
-  let powerPhase = 0, powerDirection = 1, powerLevel = 0;
+  let powerLevel = 0;
   let boostTimeout = 0;
 
   function newDrop(anywhere) {
@@ -602,19 +601,21 @@
 
   // Steam launcher (ported from the launcher prototype): flywheel + crank drive
   // a reciprocating arm that compresses the pneumatic cylinder.
-  // The flywheel turns at constant speed; the vertical mechanism follows the
-  // meter's eased timing (the piston/arm track the pressure value).
+  // The flywheel turns at a constant speed and drives everything else: the
+  // piston oscillation, the pressure meter and (at launch) the boost.
   let flyAngle = 0, flySpeed = 0, padLocked = false;
   const FLY_RATE = Math.PI / (60 * POWER_SWEEP_SECONDS);
+  // Pressure follows the piston: 0 at the bottom of the stroke, 100 at the top.
+  const pressureFromAngle = () => (1 - Math.cos(flyAngle)) / 2 * 100;
   // After Jonathan leaves, the flywheel and piston coast to a stop.
   function updateLauncherCoast(dt) {
-    if (scene === 'launcher' && aiming) return; // the pressure meter drives it
+    if (scene === 'launcher' && aiming) return; // the flywheel is driving it
     if (flySpeed > 0) {
       flyAngle = (flyAngle + flySpeed*dt) % (Math.PI*2);
       flySpeed *= Math.pow(0.94, dt);
       if (flySpeed < 0.002) flySpeed = 0;
     }
-    if (powerLevel > 0) powerLevel = Math.max(0, powerLevel - powerLevel * 0.03 * dt - 0.05 * dt);
+    powerLevel = pressureFromAngle();
   }
   const launcherPressure = () => powerLevel / 100;
   function roundRect(x, y, w, h, r, fill, stroke) {
@@ -1099,7 +1100,7 @@
       scene = 'launcher';
       aiming = false; // must walk onto the piston launchpad first
       padLocked = false;
-      powerPhase = 0; powerDirection = 1; powerLevel = 0; flyAngle = 0; flySpeed = 0;
+      powerLevel = 0; flyAngle = 0; flySpeed = 0;
       player.x = GRID.walkL * launcherTransform().k + launcherTransform().offsetX; player.facing = 1; player.walking = false; // far left of the platform
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
       startWind(); // fades in over the focus view
@@ -1149,7 +1150,7 @@
       aiming = true;
       padLocked = true;
       player.x = padX; // settle onto the piston before it starts moving
-      powerPhase = 0; powerDirection = 1; powerLevel = 0; flyAngle = 0;
+      powerLevel = 0; flyAngle = 0; flySpeed = 0;
       startLaunchTheme();
     } else if (!onPad && aiming && !active) {
       aiming = false;
@@ -1157,12 +1158,11 @@
       stopLaunchTheme();
     }
     if (!aiming) { updateHud(); return; }
-    powerPhase += powerDirection * dt / (60 * POWER_SWEEP_SECONDS);
-    if (powerPhase >= 1) { powerPhase = 1; powerDirection = -1; }
-    else if (powerPhase <= 0) { powerPhase = 0; powerDirection = 1; }
+    // Constant wheel speed; the linkage turns it into the piston oscillation,
+    // and the pressure meter and launch boost read from that same motion.
     flySpeed = FLY_RATE;
     flyAngle = (flyAngle + flySpeed*dt) % (Math.PI * 2);
-    powerLevel = POWER_EASE(powerPhase) * 100;
+    powerLevel = pressureFromAngle();
     updateHud();
   }
   function updateShop(dt) {
