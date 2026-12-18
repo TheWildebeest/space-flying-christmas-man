@@ -603,10 +603,26 @@
   // a reciprocating arm that compresses the pneumatic cylinder.
   // The flywheel turns at a constant speed and drives everything else: the
   // piston oscillation, the pressure meter and (at launch) the boost.
+  // ---- Non-circular gear drive (flywheel -> crank) ------------------------
+  // The flywheel turns steadily; this gear pair makes the crank speed vary,
+  // so the piston lingers near 0% and rushes through 100%.
+  const GEAR = {
+    variation: 0.55, // 0 = round gears; near 1 = crank almost stops at the slow point
+    turns: 1,        // average crank turns per flywheel turn
+    phase: 0,        // 0 puts the slow point at the bottom of the piston stroke
+    lobes: 2,        // lobes on the drawn gears
+    visualAmp: 0.10, // how eccentric the drawn gears look
+  };
+  // Monotonic while |variation| < 1. Derivative is turns*(1 - variation*cos(t)):
+  // slowest at the bottom (t = 0), fastest at the top (t = PI).
+  function crankAngleFromWheel(theta) {
+    const t = theta * GEAR.turns;
+    return t - GEAR.variation * Math.sin(t + GEAR.phase) + GEAR.variation * Math.sin(GEAR.phase);
+  }
   let flyAngle = 0, flySpeed = 0, padLocked = false;
   const FLY_RATE = Math.PI / (60 * POWER_SWEEP_SECONDS);
   // Pressure follows the piston: 0 at the bottom of the stroke, 100 at the top.
-  const pressureFromAngle = () => (1 - Math.cos(flyAngle)) / 2 * 100;
+  const pressureFromAngle = () => (1 - Math.cos(crankAngleFromWheel(flyAngle))) / 2 * 100;
   // After Jonathan leaves, the flywheel and piston coast to a stop.
   function updateLauncherCoast(dt) {
     if (scene === 'launcher' && aiming) return; // the flywheel is driving it
@@ -631,9 +647,12 @@
     WX: 240, WY: 320, CRANK_R: 22, ROD_L: 150, FLY_R: 52, GUIDE_Y: 320,
     VX: 470, LINK_L: 110, ROD_OFFSET: 80, HEAD_OFFSET: 60,
     PLINTH_X: 150, PLINTH_W: 410,
+    FLY_X: 198, // flywheel + input gear shaft; the crank stays on WX
   };
   function launcherGeometry() {
-    const th = flyAngle;
+    // The crank gear runs opposite the flywheel, and its angle is shaped by
+    // the non-circular gear pair.
+    const th = -crankAngleFromWheel(flyAngle);
     const pinX = LAY.WX + LAY.CRANK_R*Math.cos(th);
     const pinY = LAY.WY + LAY.CRANK_R*Math.sin(th);
     const crossX = pinX + Math.sqrt(LAY.ROD_L*LAY.ROD_L - (pinY - LAY.GUIDE_Y)**2);
@@ -653,6 +672,34 @@
     return { x: LAY.VX * k + offsetX, y: launcherGeometry().platformY * k + offsetY };
   }
 
+  // A lobed (non-circular) gear: the radius varies with the angle, so the rim
+  // is eccentric while the hub stays on the shaft.
+  function drawNonCircularGear(cx, cy, R, rot, color) {
+    const amp = GEAR.visualAmp, lobes = GEAR.lobes;
+    const radius = a => R * (1 + amp*Math.cos(lobes*(a - rot)));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    for (let i = 0; i <= 72; i++) {
+      const a = i/72 * Math.PI*2, r = radius(a);
+      const x = Math.cos(a)*r, y = Math.sin(a)*r;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = '#8a6d1d'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#e8c96a'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 26; i++) {
+      const a = i/26 * Math.PI*2, r = radius(a);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a)*(r-2), Math.sin(a)*(r-2));
+      ctx.lineTo(Math.cos(a)*(r+2.5), Math.sin(a)*(r+2.5));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2b2830'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
   function drawStaircase(x, y, steps, stepW, stepH, dir) {
     for (let i = 0; i < steps; i++) {
       const h = (steps - i) * stepH; // tallest step nearest the machine
@@ -729,13 +776,15 @@
     ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI*2); ctx.fill();
 
     // ---- supports ----
+    ctx.fillStyle = IRON_L; ctx.fillRect(LAY.FLY_X-14, LAY.WY+20, 28, 432-(LAY.WY+20));
+    ctx.fillStyle = IRON;   ctx.fillRect(LAY.FLY_X-8, LAY.WY+20, 16, 432-(LAY.WY+20));
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.WX-16, LAY.WY+20, 32, 432-(LAY.WY+20));
     ctx.fillStyle = IRON;   ctx.fillRect(LAY.WX-10, LAY.WY+20, 20, 432-(LAY.WY+20));
 
-    // ---- flywheel ----
+    // ---- flywheel (input shaft) ----
     ctx.save();
-    ctx.translate(LAY.WX, LAY.WY);
-    ctx.rotate(g.th);
+    ctx.translate(LAY.FLY_X, LAY.WY);
+    ctx.rotate(flyAngle);
     ctx.strokeStyle = BRASS_D; ctx.lineWidth = 6; ctx.lineCap = 'round';
     for (let i = 0; i < 6; i++) {
       const a = i*Math.PI/3;
@@ -751,8 +800,15 @@
       ctx.beginPath(); ctx.arc(Math.cos(a)*LAY.FLY_R, Math.sin(a)*LAY.FLY_R, 2.6, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
-    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 12, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 6, 0, Math.PI*2); ctx.fill();
+
+    // ---- non-circular gear pair: input shaft -> crank shaft ----
+    drawNonCircularGear(LAY.FLY_X, LAY.WY, 21, flyAngle, BRASS_D);
+    drawNonCircularGear(LAY.WX, LAY.WY, 21, -crankAngleFromWheel(flyAngle) + Math.PI/2, BRASS);
+    // crank arm on the output shaft
+    ctx.strokeStyle = IRON; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(LAY.WX, LAY.WY); ctx.lineTo(g.pinX, g.pinY); ctx.stroke();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 10, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 5, 0, Math.PI*2); ctx.fill();
 
     // ---- horizontal guide ----
     ctx.fillStyle = IRON; ctx.fillRect(256, LAY.GUIDE_Y-10, 170, 6); ctx.fillRect(256, LAY.GUIDE_Y+6, 170, 6);
