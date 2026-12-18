@@ -98,7 +98,11 @@ One IIFE in `index.html`:
 | Title | Description | Done |
 |---|---|---|
 | Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ❌ |
-<!-- |---|---|---| -->
+| Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ❌ |
+| More steam! | More steam, and even MORE steam when the machine is working | ❌ |
+| Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ❌ |
+| Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
+|---|---|---|
 
 ## Bugs
 
@@ -109,6 +113,7 @@ One IIFE in `index.html`:
 | Snowfall changes direction with character | When moving left or right, the snow moves in the same direction instead of falling vertically. | ❌ |
 | Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ❌ |
 | Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ❌ |
+| Jonathan appears in front of the flywheel | When walking on the launcher, Jonathan should be behind the machinery | ❌ |
 <!-- |---|---|---| -->
 
 ## TODO - misc
