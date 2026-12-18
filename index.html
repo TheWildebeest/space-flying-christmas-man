@@ -405,17 +405,16 @@
     ctx.beginPath(); ctx.arc(-17,0,13,0,Math.PI*2); ctx.arc(0,-8,18,0,Math.PI*2);
     ctx.arc(19,0,13,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
+  const flightSprite = new Image();
+  flightSprite.src = 'sprites/jc-main.webp';
   function drawSanta(x,y) {
-    // Flight uses the jump sheet for now, until dedicated launch/flight art exists.
-    const sheet = charSheets.jump;
-    if(!sheet.img.complete || !sheet.img.naturalWidth) return;
+    if(!flightSprite.complete || !flightSprite.naturalWidth) return;
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
     if (upsideDown) ctx.scale(1,-1);
-    const fw = sheet.img.naturalWidth / sheet.cols, fh = sheet.img.naturalHeight / sheet.rows;
-    const f = Math.floor(performance.now() / sheet.ms) % sheet.frames;
-    const col = f % sheet.cols, row = Math.floor(f / sheet.cols);
-    const size = 86;
-    ctx.drawImage(sheet.img, col*fw, row*fh, fw, fh, -size/2, -56, size, size);
+    // Scale to the calibrated character height, with his feet at the anchor.
+    const h = SANTA_HEIGHT_PX;
+    const w = h * flightSprite.naturalWidth / flightSprite.naturalHeight;
+    ctx.drawImage(flightSprite, -w/2, 30 - h, w, h);
     ctx.restore();
   }
   function drawSkyAndClouds() {
@@ -1690,7 +1689,6 @@
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
-    { url: 'santa-sprite.png', type: 'image' },
     { url: 'fonts/molle.woff2', type: 'font' },
     { url: 'dialogue.json', type: 'json' },
     { url: 'music/this-generous-man/jolly.mp3', type: 'audio' },
