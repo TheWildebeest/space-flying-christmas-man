@@ -104,6 +104,8 @@ One IIFE in `index.html`:
 | Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
 | Collectibles | Jonathan should collect items during flight to use for purchasing upgrades | ❌ |
 | Jonathan's start position | Currently he walks to the centre of the screen. Instead I'd like for him to walk until he's just past the shop, on the snow. | ❌ |
+| One chat per shop | Should only be able to speak to the shopkeeper once per visit | ❌ |
+| Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ❌ |
 <!-- |---|---|---| -->
 
 ## Bugs
@@ -116,6 +118,7 @@ One IIFE in `index.html`:
 | Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ❌ |
 | Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ❌ |
 | Jonathan appears in front of the flywheel | When walking on the launcher, Jonathan should be behind the machinery | ❌ |
+| Right stairs not flush with left canvas border | In the sleigh scene the stairs need to be moved left so they are at the edge of the canvas| ❌ |
 <!-- |---|---|---| -->
 
 ## TODO - misc
