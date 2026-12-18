@@ -252,9 +252,8 @@
   ];
   let levelIndex = 0;
   let dialogueData = null;
-  let scene = 'flight';       // flight | intro | hub | launcher | shop
+  let scene = 'flight';       // flight | intro | hub | launcher | shop | sleigh
   let transitioning = false;
-  let launcherEntryBlocked = false; // set on exit so the stairs don't bounce him back in
   const player = { x: W/2, facing: 1, walking: false, jumpH: 0, jumpV: 0, airborne: false };
   const PLATFORM_X = 545, SHOP_DOOR_X = 140;
   // Shared launcher layout in the 960x540 grid. Both the focus view and the
@@ -264,15 +263,32 @@
   const HUB_K = 0.55;
   const HUB_OX = 341.5;
   const HUB_OY = GROUND - GRID.ground * HUB_K;
+  // Sleigh area: the launcher's right-hand stairs sit at the left of the screen.
+  const SLEIGH_OX = 12 - GRID.walkR * HUB_K;
+  // The two views hand over halfway up the stairs: he climbs to the 2nd stair
+  // (from the bottom) in the hub and appears on the 3rd in the focus view.
+  const LAUNCHER_ENTER_STEP = 4; // 0 = top step, 5 = bottom step
+  const LAUNCHER_FOCUS_STEP = 3;
   function hubSurfaceY(gy) { return gy * HUB_K + HUB_OY; }
-  function floorHeightAt(x) {
-    const gx = (x - HUB_OX) / HUB_K;
-    if (gx >= GRID.walkL && gx <= GRID.walkR) return GROUND - hubSurfaceY(GRID.walkY);
-    let i = -1;
-    if (gx < GRID.walkL && gx >= GRID.walkL - GRID.stairN*GRID.stairW) i = Math.floor((GRID.walkL - gx) / GRID.stairW);
-    else if (gx > GRID.walkR && gx <= GRID.walkR + GRID.stairN*GRID.stairW) i = Math.floor((gx - GRID.walkR) / GRID.stairW);
-    if (i >= 0 && i < GRID.stairN) return GROUND - hubSurfaceY(GRID.ground - (GRID.stairN - i) * GRID.stairH);
-    return 0;
+  // Step index on either staircase: 0 = top (platform level), stairN-1 = bottom.
+  function stairIndexAt(gx) {
+    if (gx < GRID.walkL && gx >= GRID.walkL - GRID.stairN*GRID.stairW) return Math.floor((GRID.walkL - gx) / GRID.stairW);
+    if (gx > GRID.walkR && gx <= GRID.walkR + GRID.stairN*GRID.stairW) return Math.floor((gx - GRID.walkR) / GRID.stairW);
+    return null;
+  }
+  // Surface height in the assembly grid, or null off the structure.
+  function assemblySurfaceY(gx) {
+    if (gx >= GRID.walkL && gx <= GRID.walkR) return GRID.walkY;
+    const i = stairIndexAt(gx);
+    if (i != null && i < GRID.stairN) return GRID.ground - (GRID.stairN - i) * GRID.stairH;
+    return null;
+  }
+  const stairCenterX = (side, step) => side < 0
+    ? GRID.walkL - (step + .5) * GRID.stairW
+    : GRID.walkR + (step + .5) * GRID.stairW;
+  function floorHeightAt(x, ox = HUB_OX) {
+    const sy = assemblySurfaceY((x - ox) / HUB_K);
+    return sy == null ? 0 : GROUND - hubSurfaceY(sy);
   }
     const snowFlakes = Array.from({length:140}, () => ({
     x: Math.random()*W, y: Math.random()*H, r: .8+Math.random()*2.2,
@@ -536,6 +552,7 @@
   }
   function draw() {
     if (scene === 'intro' || scene === 'hub') drawHub();
+    else if (scene === 'sleigh') drawSleighArea();
     else if (scene === 'launcher') drawLauncherView();
     else if (scene === 'shop') drawShopInterior();
     else drawFlight();
@@ -594,6 +611,48 @@
     drawGroundStrip();
     drawShopBuilding();
     drawLauncherModule();
+    drawPlayer(86);
+    drawWeatherFront();
+    drawVignette(isStormLevel() ? .5 : .28);
+  }
+
+  // ---- Sleigh area: to the right of the launcher --------------------------
+  function drawSleigh(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    // runners
+    ctx.strokeStyle = '#c9a227'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-78, -6); ctx.lineTo(40, -6); ctx.quadraticCurveTo(72, -6, 60, -32); ctx.stroke();
+    ctx.strokeStyle = '#8a6d1d'; ctx.lineWidth = 4;
+    for (const sx of [-58, -6, 40]) { ctx.beginPath(); ctx.moveTo(sx, -6); ctx.lineTo(sx, -30); ctx.stroke(); }
+    // body
+    ctx.fillStyle = '#b8332f';
+    ctx.beginPath();
+    ctx.moveTo(-70, -30); ctx.lineTo(46, -30);
+    ctx.quadraticCurveTo(64, -30, 56, -50);
+    ctx.quadraticCurveTo(50, -66, 30, -62);
+    ctx.quadraticCurveTo(22, -44, 4, -44);
+    ctx.lineTo(-58, -44);
+    ctx.quadraticCurveTo(-78, -44, -70, -30);
+    ctx.closePath(); ctx.fill();
+    // backrest + trim
+    ctx.fillStyle = '#8a1f1f';
+    ctx.beginPath(); ctx.moveTo(40, -30); ctx.quadraticCurveTo(58, -34, 52, -58); ctx.lineTo(36, -58); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#e8c96a'; ctx.fillRect(-56, -46, 58, 4);
+    ctx.strokeStyle = '#e8c96a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-68, -30); ctx.quadraticCurveTo(-74, -44, -58, -46); ctx.stroke();
+    ctx.restore();
+  }
+  function drawSleighArea() {
+    drawSkyAndClouds();
+    drawGroundStrip();
+    // Steps back up to the launcher, at the left of the screen.
+    ctx.save();
+    ctx.translate(SLEIGH_OX, HUB_OY);
+    ctx.scale(HUB_K, HUB_K);
+    drawStaircase(GRID.walkR, GRID.ground, GRID.stairN, GRID.stairW, GRID.stairH, 1);
+    ctx.restore();
+    drawSleigh(W*0.64, GROUND);
     drawPlayer(86);
     drawWeatherFront();
     drawVignette(isStormLevel() ? .5 : .28);
@@ -896,15 +955,18 @@
     ctx.fillRect(LAY.VX+18, 300, 2, 110);
     ctx.restore();
   }
-  function launcherWalkY() {
-    const { k, offsetY } = launcherTransform();
-    return GRID.walkY * k + offsetY;
+  function launcherSurfaceY(x) {
+    const { k, offsetX, offsetY } = launcherTransform();
+    const sy = assemblySurfaceY((x - offsetX) / k);
+    return (sy == null ? GRID.walkY : sy) * k + offsetY;
   }
   function launcherWalkEdges() {
     const { k, offsetX } = launcherTransform();
-    // Left edge reaches the top step of the staircase, so backing out means
-    // walking off the platform and onto the stairs.
-    return { left: (GRID.walkL - GRID.stairW) * k + offsetX, right: GRID.walkR * k - 12 + offsetX };
+    // Walk far enough onto either staircase to reach the hand-off step.
+    return {
+      left: (GRID.walkL - (LAUNCHER_FOCUS_STEP + 1) * GRID.stairW) * k + offsetX,
+      right: (GRID.walkR + (LAUNCHER_FOCUS_STEP + 1) * GRID.stairW) * k + offsetX,
+    };
   }
   function drawLauncherView() {
     drawSkyAndClouds();
@@ -913,7 +975,7 @@
     drawLauncherAssembly(k, offsetX, offsetY);
     // Jonathan walks along the platform; the piston is his launchpad.
     // Once in position he rides the pad up and down with the piston.
-    const baseY = aiming ? launcherPlatform().y : launcherWalkY();
+    const baseY = aiming ? launcherPlatform().y : launcherSurfaceY(player.x);
     const feetY = baseY - player.jumpH;
     drawPlayer(86, player.x, player.facing, player.jumpH, player.walking, player.airborne, feetY);
     drawPistonChamberFront(k, offsetX, offsetY);
@@ -1126,7 +1188,9 @@
     }
   }
   function hubJump() {
-    if ((scene !== 'hub' && scene !== 'shop' && scene !== 'launcher') || player.airborne) return;
+    // Enabled by default in every walking scene; only the flight and the
+    // launcher pad opt out.
+    if (active || scene === 'intro' || player.airborne) return;
     if (scene === 'launcher' && aiming) return; // on the pad, Space launches instead
     player.airborne = true;
     player.jumpV = 11;
@@ -1148,14 +1212,13 @@
     updateJumpPhysics(dt, floorH);
     if (!left) shopReentryBlocked = false;
     if (player.x <= SHOP_DOOR_X) { if (!shopReentryBlocked) { enterShop(); return; } }
-    // The focus view opens when he reaches the top of the left-hand stairs.
-    // After backing out, only walking right (toward the machine) re-enters.
-    const platformH = GROUND - hubSurfaceY(GRID.walkY);
-    const stairTopX = GRID.walkL * HUB_K + HUB_OX;
-    if (player.x < stairTopX - 20) launcherEntryBlocked = false;
-    if (!player.airborne && player.x <= stairTopX && floorH >= platformH - 1 && (move > 0 || !launcherEntryBlocked)) { enterLauncher(); return; }
+    // Climbing either staircase: hand over to the focus view at the 2nd stair.
+    const gx = (player.x - HUB_OX) / HUB_K;
+    const step = stairIndexAt(gx);
+    const towardPlatform = gx < GRID.walkL ? move > 0 : gx > GRID.walkR ? move < 0 : false;
+    if (step != null && towardPlatform && step <= LAUNCHER_ENTER_STEP) { enterLauncher(gx < GRID.walkL ? -1 : 1); return; }
   }
-  function enterLauncher() {
+  function enterLauncher(side = -1) {
     themeAllowed = false;
     stopTheme();
     fadeTo(() => {
@@ -1163,7 +1226,10 @@
       aiming = false; // must walk onto the piston launchpad first
       padLocked = false;
       powerLevel = 0; flyAngle = 0; flySpeed = 0;
-      player.x = GRID.walkL * launcherTransform().k + launcherTransform().offsetX; player.facing = 1; player.walking = false; // far left of the platform
+      const { k, offsetX, offsetY } = launcherTransform();
+      const gx = stairCenterX(side, LAUNCHER_FOCUS_STEP);
+      player.x = gx * k + offsetX; player.facing = side < 0 ? 1 : -1; // face the platform
+      player.walking = false;
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
       startWind(); // fades in over the focus view
       updateHud();
@@ -1173,19 +1239,31 @@
     aiming = false; // no launching while we fade out
     stopWind(); // fades out with the focus view
     stopLaunchTheme();
+    if (dir > 0) { enterSleighArea(); return; }
     fadeTo(() => {
       scene = 'hub';
       active = false; burning = false;
       stopFlightTheme();
-      // Stand on the top step of the stairs, just outside the platform edge.
-      if (dir > 0) { player.x = (GRID.walkR + GRID.stairW/2) * HUB_K + HUB_OX; player.facing = 1; }
-      else { player.x = (GRID.walkL - GRID.stairW/2) * HUB_K + HUB_OX; player.facing = -1; }
-      launcherEntryBlocked = dir < 0; // only the left exit lands on the entry trigger
+      // Stand on the 2nd stair, facing away from the machine.
+      player.x = stairCenterX(dir, LAUNCHER_ENTER_STEP) * HUB_K + HUB_OX;
+      player.facing = dir;
       player.jumpH = floorHeightAt(player.x); player.jumpV = 0; player.airborne = false;
       themeAllowed = false;
       stopTheme();
       stopHubAmbience();
       startHubAmbience();
+      updateHud();
+    });
+  }
+  function enterSleighArea() {
+    fadeTo(() => {
+      scene = 'sleigh';
+      cameraX = 0; cameraY = 0;
+      player.x = stairCenterX(1, LAUNCHER_ENTER_STEP) * HUB_K + SLEIGH_OX;
+      player.facing = 1;
+      player.jumpH = floorHeightAt(player.x, SLEIGH_OX); player.jumpV = 0; player.airborne = false;
+      themeAllowed = false;
+      stopTheme();
       updateHud();
     });
   }
@@ -1203,6 +1281,12 @@
     }
     if (aiming) { player.jumpH = 0; player.jumpV = 0; player.airborne = false; }
     else updateJumpPhysics(dt, 0);
+    // Turning back down the stairs hands the view back to the hub.
+    const gx = (player.x - offsetX) / k;
+    const step = stairIndexAt(gx);
+    const side = gx < GRID.walkL ? -1 : gx > GRID.walkR ? 1 : 0;
+    const away = side < 0 ? move < 0 : side > 0 ? move > 0 : false;
+    if (!aiming && step != null && away && step >= LAUNCHER_FOCUS_STEP) { exitLauncher(side); return; }
     if (!aiming && left && player.x <= edges.left + .5) { exitLauncher(-1); return; }
     if (!aiming && right && player.x >= edges.right - .5) { exitLauncher(1); return; }
 
@@ -1227,6 +1311,18 @@
     powerLevel = pressureFromAngle();
     updateHud();
   }
+  function updateSleigh(dt) {
+    const move = (right?1:0) - (left?1:0);
+    player.walking = move !== 0;
+    if (move) { player.facing = move; player.x += move*2.6*dt; }
+    player.x = Math.max(30, Math.min(W-30, player.x));
+    const floorH = floorHeightAt(player.x, SLEIGH_OX);
+    updateJumpPhysics(dt, floorH);
+    // Turning back toward the launcher hands over to the focus view.
+    const gx = (player.x - SLEIGH_OX) / HUB_K;
+    const step = stairIndexAt(gx);
+    if (step != null && gx > GRID.walkR && move < 0 && step <= LAUNCHER_ENTER_STEP) { enterLauncher(1); return; }
+  }
   function updateShop(dt) {
     const move = (right?1:0) - (left?1:0);
     player.walking = move !== 0;
@@ -1248,6 +1344,7 @@
     if (!gameStarted || paused || transitioning) return;
     updateLauncherCoast(dt);
     if (scene === 'intro' || scene === 'hub') { updateHub(dt); return; }
+    if (scene === 'sleigh') { updateSleigh(dt); return; }
     if (scene === 'shop') { updateShop(dt); return; }
     if (scene === 'launcher') { updateLauncher(dt); return; }
     if(!active) return;
@@ -1386,7 +1483,7 @@
   }
   function setBurn(v){burning=v&&active&&!paused;}
   function setDown(v){down=v&&active&&!paused;}
-  const canControl = () => !paused && (active || scene === 'hub' || scene === 'shop' || scene === 'launcher' || scene === 'intro');
+  const canControl = () => !paused && (active || scene === 'hub' || scene === 'shop' || scene === 'launcher' || scene === 'intro' || scene === 'sleigh');
   function setLeft(v){left=v&&canControl();}
   function setRight(v){right=v&&canControl();}
   $('tutorial-play').addEventListener('click',beginCelebration);
@@ -1421,9 +1518,9 @@
         return;
       }
       e.preventDefault();
-      if(scene === 'launcher'){ if(aiming){ launch(); setBurn(true); } else hubJump(); return; }
-      if(scene === 'hub' || scene === 'shop'){ hubJump(); return; }
-      if(aiming)launch();setBurn(true);}
+      if(scene === 'launcher' && aiming){ launch(); setBurn(true); return; }
+      if(!active){ hubJump(); return; }
+      setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
     if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
     if(e.code==='ArrowDown'){e.preventDefault();setDown(true);}
