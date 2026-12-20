@@ -101,6 +101,29 @@
     letter-spacing:.04em; text-transform:uppercase; }
   #dialogue-text { font-size:15px; line-height:1.45; white-space:pre-line; min-height:2.9em; }
   #dialogue-hint { text-align:right; color:#8fa6c8; font-size:11px; margin-top:6px; }
+  #interact-console { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:6;
+    padding:8px 16px; border-radius:8px; background:#0a120ee6; border:1px solid #2f6b4d;
+    color:#6fe0a3; font:600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing:.03em; white-space:nowrap; pointer-events:none;
+    box-shadow:0 6px 18px #0007, inset 0 0 18px #0f2a1a; }
+  #interact-console.hidden { display:none; }
+  #upgrade-modal { position:absolute; inset:0; z-index:6; background:#0d173099; }
+  #upgrade-modal.hidden { display:none; }
+  .upgrade-card { position:absolute; top:0; right:0; bottom:0; width:33.333%; min-width:190px;
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    background:#17345cf2; border-left:1px solid #52668e; padding:18px 16px;
+    text-align:center; box-shadow:-12px 0 30px #0007; overflow-y:auto;
+    animation:drawer-in .25s ease-out; }
+  @keyframes drawer-in { from { transform:translateX(100%); } to { transform:translateX(0); } }
+  .upgrade-card img { width:100%; max-width:200px; height:180px; flex:none; object-fit:contain; image-rendering:pixelated; }
+  #upgrade-owned { display:flex; align-items:center; justify-content:flex-start; gap:8px; margin:0; width:100%;
+    color:#c9d8f0; font-size:13px; text-align:left; }
+  #upgrade-owned.hidden { display:none; }
+  #upgrade-owned input { width:16px; height:16px; accent-color:#ffd166; }
+  .upgrade-card h3 { margin:0; color:#ffd166; font-size:18px; }
+  .upgrade-card p { margin:0; width:100%; height:150px; overflow-y:auto; padding-right:6px;
+    color:#c9d8f0; font-size:13px; line-height:1.45; text-align:left; }
+  .upgrade-card button { margin-top:auto; width:100%; background:#ffd166; color:#253047; }
   #game-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none;
     transition:opacity .35s ease; z-index:7; }
   button { border:0; border-radius:11px; padding:12px 16px; font:800 16px system-ui; cursor:pointer; touch-action:none; user-select:none; }
@@ -124,7 +147,7 @@
 <div id="loading-screen">
   <div class="loading-line" role="status" aria-label="Loading">loading...</div>
   <div class="loading-line" id="loading-bar">[░░░░░░░░░░░░░░░░░░░░]   0%</div>
-  <button id="loading-continue">[Continue]</button>
+  <button id="loading-continue">[Continue ⏎]</button>
 </div>
 <main>
   <section class="stage">
@@ -195,7 +218,7 @@
       <div id="tutorial-santa" role="img" aria-label="Santa walking in"></div>
       <div class="tutorial-text" id="tutorial-move"><kbd>◀</kbd><kbd>▶</kbd> to move</div>
       <div class="tutorial-text" id="tutorial-jump"><kbd>␣</kbd> to jump</div>
-      <div class="tutorial-text" id="tutorial-chat"><kbd>Enter</kbd> to chat</div>
+      <div class="tutorial-text" id="tutorial-chat"><kbd>Enter</kbd> to interact</div>
       <img id="celebrate-image" src="sprites/jc-main.webp" alt="Santa celebrating">
       <button id="tutorial-play" disabled>▶ PLAY</button>
       <div id="menu-screen">
@@ -218,6 +241,16 @@
       <div id="dialogue-speaker"></div>
       <div id="dialogue-text"></div>
       <div id="dialogue-hint">Space ▸</div>
+    </div>
+    <div id="interact-console" class="hidden"></div>
+    <div id="upgrade-modal" class="hidden">
+      <div class="upgrade-card">
+        <img id="upgrade-icon" alt="">
+        <h3 id="upgrade-title"></h3>
+        <p id="upgrade-desc"></p>
+        <label id="upgrade-owned" class="hidden"><input type="checkbox" id="upgrade-owned-check" checked disabled> You own this item</label>
+        <button id="upgrade-close">Close</button>
+      </div>
     </div>
     <div id="game-fade"></div>
   </section>
@@ -255,7 +288,9 @@
   let scene = 'flight';       // flight | intro | hub | launcher | shop | sleigh
   let transitioning = false;
   const player = { x: W/2, facing: 1, walking: false, jumpH: 0, jumpV: 0, airborne: false };
-  const PLATFORM_X = 545, SHOP_DOOR_X = 140;
+  const PLATFORM_X = 545;
+  const SHOP_DOOR_LEFT = 106, SHOP_DOOR_RIGHT = 142; // the drawn shop door
+  const SHOP_EXIT_X = 100; // right edge of the interior door
   // Shared launcher layout in the 960x540 grid. Both the focus view and the
   // hub draw this same assembly, just at different scales.
   const GRID = { ground: 438, walkY: 330, walkL: 150, walkR: 560, gapL: 440, gapR: 500,
@@ -556,6 +591,28 @@
     else if (scene === 'launcher') drawLauncherView();
     else if (scene === 'shop') drawShopInterior();
     else drawFlight();
+    drawInteractionPrompt();
+  }
+  // Console-style prompt for whatever is currently interactable.
+  function interactionPrompt() {
+    if (!gameStarted || paused || transitioning || dialogueOpen || upgradeModalOpen) return '';
+    if (scene === 'hub' && touchingShopDoor()) return '⏎ to visit shop';
+    if (scene === 'shop') {
+      if (shopRoom === 0) {
+        if (player.x <= SHOP_EXIT_X) return shopExitBlocked ? '' : '⏎ to exit shop';
+        return '⏎ to talk to shopkeeper';
+      }
+      return '';
+    }
+    if (scene === 'launcher' && !aiming && touchingLaunchpad()) return '⏎ to mount the launcher';
+    return '';
+  }
+  function drawInteractionPrompt() {
+    const el = $('interact-console');
+    const text = interactionPrompt();
+    if (!text) { el.classList.add('hidden'); el.textContent = ''; return; }
+    if (el.textContent !== text) el.textContent = text;
+    el.classList.remove('hidden');
   }
 
   // ---------- Hub, launcher and shop ----------
@@ -592,8 +649,8 @@
     ctx.fillStyle = '#eef5ff';
     ctx.beginPath(); ctx.moveTo(x-14, top); ctx.lineTo(x+w/2, top-42); ctx.lineTo(x+w+14, top);
     ctx.lineTo(x+w+6, top+6); ctx.lineTo(x+w/2, top-34); ctx.lineTo(x-6, top+6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#2a1a10'; ctx.fillRect(x+58, top+72, 36, 60);
-    ctx.fillStyle = '#c8a24a'; ctx.fillRect(x+86, top+102, 4, 4);
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(SHOP_DOOR_LEFT, top+72, SHOP_DOOR_RIGHT-SHOP_DOOR_LEFT, 60);
+    ctx.fillStyle = '#c8a24a'; ctx.fillRect(SHOP_DOOR_RIGHT-8, top+102, 4, 4);
     ctx.fillStyle = '#ffd98a'; ctx.fillRect(x+18, top+74, 30, 26);
     ctx.strokeStyle = '#2f2015'; ctx.lineWidth = 3; ctx.strokeRect(x+18, top+74, 30, 26);
     ctx.fillStyle = '#7a4a26'; ctx.fillRect(x+40, top+34, 70, 22);
@@ -706,6 +763,7 @@
     WX: 240, WY: 320, CRANK_R: 22, ROD_L: 150, FLY_R: 52, GUIDE_Y: 320,
     VX: 470, LINK_L: 110, ROD_OFFSET: 80, HEAD_OFFSET: 60,
     PLINTH_X: 150, PLINTH_W: 410,
+    PAD_HALF: 20, // launch platform half-width in the grid
     FLY_X: 198, // flywheel + input gear shaft; the crank stays on WX
   };
   function launcherGeometry() {
@@ -983,11 +1041,32 @@
     drawVignette(.5);
   }
 
-  const SHOP_UPGRADES = [
-    { level: 0, name: 'Snow',  desc: 'Calm snowy skies',      icon: '#eef5ff' },
-    { level: 1, name: 'Storm', desc: 'Lightning and heavy rain', icon: '#34415c' },
-  ];
-  let shopUpgradeRects = [];
+  // Room 1 is the small-upgrade shop: a 4x4 wall of shelves, one box each.
+  // The placeholder metadata is replaced when real upgrades/assets arrive.
+  const UPGRADE_BOXES = Array.from({ length: 16 }, (_, i) => ({
+    name: `Upgrade ${i+1}`,
+    desc: 'A small upgrade. Details to come.',
+    color: ['Gold', 'Red', 'Green', 'White'][Math.floor(i/4)],
+    icon: `upgrades/upgrade-${i+1}.png`,
+  }));
+  const upgradeImages = UPGRADE_BOXES.map(b => { const img = new Image(); img.src = b.icon; return img; });
+  let shopRoom = 0, shopBoxRects = [], upgradeModalOpen = false;
+  function openUpgradeModal(item) {
+    if (!item) return;
+    upgradeModalOpen = true;
+    $('upgrade-icon').src = item.icon;
+    $('upgrade-title').textContent = item.name;
+    $('upgrade-desc').textContent = item.desc;
+    $('upgrade-owned').classList.toggle('hidden', !item.owned);
+    $('upgrade-owned-check').checked = !!item.owned;
+    $('upgrade-modal').classList.remove('hidden');
+  }
+  function closeUpgradeModal() {
+    upgradeModalOpen = false;
+    $('upgrade-modal').classList.add('hidden');
+  }
+  $('upgrade-close').addEventListener('click', closeUpgradeModal);
+  $('upgrade-modal').addEventListener('click', e => { if (e.target === $('upgrade-modal')) closeUpgradeModal(); });
   function drawShopOwner(x, feetY) {
     ctx.save(); ctx.translate(x, feetY);
     ctx.fillStyle = '#2f4a3a';
@@ -1003,6 +1082,60 @@
     ctx.fillStyle = '#342c2b'; ctx.beginPath(); ctx.arc(-5, -88, 1.6, 0, Math.PI*2); ctx.arc(5, -88, 1.6, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
+  function drawShopDoorway(x, label) {
+    ctx.fillStyle = '#1a0f09'; ctx.fillRect(x, GROUND-132, 76, 132);
+    ctx.fillStyle = '#3a2416'; ctx.fillRect(x+4, GROUND-128, 68, 128);
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(x+16, GROUND-116, 44, 80);
+    ctx.fillStyle = '#c8a24a'; ctx.beginPath(); ctx.arc(x+62, GROUND-64, 4, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(label, x+38, GROUND-140);
+  }
+  function drawShopShelves() {
+    const X0 = 150, Y0 = 88, COL = 72, ROW = 66;
+    const frameBottom = Y0 + 3*ROW + 62;
+    // frame
+    ctx.fillStyle = '#3a2416';
+    ctx.fillRect(X0-8, Y0-8, 8, frameBottom-(Y0-8));
+    ctx.fillRect(X0 + 4*COL, Y0-8, 8, frameBottom-(Y0-8));
+    shopBoxRects = [];
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 4; col++) {
+        const i = row*4 + col;
+        const cx = X0 + col*COL + COL/2;
+        const shelfY = Y0 + row*ROW + 50;
+        // plank + bracket
+        ctx.fillStyle = '#5a3a20'; ctx.fillRect(cx-32, shelfY, 64, 8);
+        ctx.fillStyle = '#3a2416'; ctx.fillRect(cx-32, shelfY+8, 64, 4);
+        ctx.fillRect(cx-24, shelfY+8, 5, 8);
+        ctx.fillRect(cx+19, shelfY+8, 5, 8);
+        // box
+        const img = upgradeImages[i];
+        if (img.complete && img.naturalWidth) ctx.drawImage(img, cx-24, shelfY-48, 48, 48);
+        else { ctx.fillStyle = '#c9a227'; ctx.fillRect(cx-24, shelfY-48, 48, 48); }
+        shopBoxRects.push({ x: cx-24, y: shelfY-48, w: 48, h: 48, i });
+      }
+    }
+  }
+  const suitImage = new Image();
+  suitImage.src = 'christmas-man-suit.png';
+  const SUIT_ITEM = {
+    name: 'Christmas Man Suit',
+    desc: 'A festive, felt-and-fur winter getup, styled after the outfit worn by The Christmas Man. Due to a mixup on the compliance side form and a subsequent misunderstanding by the manufacturer on the topic of international arms trading, this suit has no sleeves.',
+    icon: 'christmas-man-suit.png',
+    owned: true,
+  };
+  let suitRect = null;
+  function drawSuitWall() {
+    suitRect = null;
+    if (!suitImage.complete || !suitImage.naturalWidth) return;
+    // Four outfit slots, evenly spaced across the wall.
+    const slots = 4, slotW = 120, gap = 40;
+    const total = slots*slotW + (slots-1)*gap;
+    const x0 = (W - total) / 2;
+    const h = slotW * suitImage.naturalHeight / suitImage.naturalWidth;
+    ctx.drawImage(suitImage, x0, 90, slotW, h);
+    suitRect = { x: x0, y: 90, w: slotW, h };
+  }
   function drawShopInterior() {
     ctx.fillStyle = '#3a2416'; ctx.fillRect(0,0,W,GROUND);
     ctx.fillStyle = '#4a2f1c'; ctx.fillRect(0,GROUND,W,H-GROUND);
@@ -1012,50 +1145,16 @@
     g.addColorStop(0,'rgba(255,214,140,.30)'); g.addColorStop(1,'rgba(255,214,140,0)');
     ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
 
-    // Door on the left: walking into it leaves the shop.
-    ctx.fillStyle = '#1a0f09'; ctx.fillRect(24, GROUND-132, 76, 132);
-    ctx.fillStyle = '#3a2416'; ctx.fillRect(28, GROUND-128, 68, 128);
-    ctx.fillStyle = '#2a1a10'; ctx.fillRect(40, GROUND-116, 44, 80);
-    ctx.fillStyle = '#c8a24a'; ctx.beginPath(); ctx.arc(86, GROUND-64, 4, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText('EXIT', 62, GROUND-140);
+    if (shopRoom === 0) {
+      drawShopDoorway(24, 'EXIT');
+      drawShopShelves();
 
-    // Shelves on the wall hold the upgrades.
-    shopUpgradeRects = [];
-    SHOP_UPGRADES.forEach((u, i) => {
-      const w = 104, h = 112, x = 236 + i*140, y = 120;
-      ctx.fillStyle = '#5a3a20'; ctx.fillRect(x-10, y+h, w+20, 9);
-      ctx.fillStyle = '#3a2416'; ctx.fillRect(x-10, y+h+9, w+20, 5);
-      const selected = levelIndex === u.level;
-      ctx.fillStyle = selected ? '#2d4066' : '#22314d';
-      ctx.strokeStyle = selected ? '#ffd166' : '#52668e';
-      ctx.lineWidth = selected ? 3 : 1.5;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x, y, w, h, 10); else ctx.rect(x, y, w, h);
-      ctx.fill(); ctx.stroke();
-      // little scene icon
-      ctx.fillStyle = u.icon;
-      ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(x+16, y+18, w-32, h-58, 6); else ctx.rect(x+16, y+18, w-32, h-58);
-      ctx.fill();
-      if (u.level === 1) {
-        ctx.strokeStyle = '#e8f2ff'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(x+50, y+24); ctx.lineTo(x+44, y+42); ctx.lineTo(x+52, y+44); ctx.lineTo(x+46, y+60); ctx.stroke();
-      }
-      ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 13px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText(u.name, x+w/2, y+h-20);
-      ctx.fillStyle = '#b9c9e8'; ctx.font = '10px system-ui, sans-serif';
-      ctx.fillText(selected ? 'EQUIPPED' : 'CLICK TO EQUIP', x+w/2, y+h-8);
-      shopUpgradeRects.push({ x, y, w, h, level: u.level });
-    });
-
-    // Counter and shop owner.
-    ctx.fillStyle = '#3a2416'; ctx.fillRect(520, GROUND-72, 180, 72);
-    ctx.fillStyle = '#5a3a20'; ctx.fillRect(512, GROUND-82, 196, 14);
-    drawShopOwner(612, GROUND-82);
-    // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
-    {
-      const sx = 612, sy = GROUND - 250;
+      // Counter and shop owner.
+      ctx.fillStyle = '#3a2416'; ctx.fillRect(448, GROUND-72, 180, 72);
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(440, GROUND-82, 196, 14);
+      drawShopOwner(540, GROUND-82);
+      // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
+      const sx = 540, sy = GROUND - 250;
       ctx.strokeStyle = '#8a7350'; ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(sx-36, sy); ctx.lineTo(sx-36, sy-16);
@@ -1069,6 +1168,9 @@
       ctx.fillStyle = '#ffefc9'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText('Always happy', sx, sy+18);
       ctx.fillText('to chat!', sx, sy+32);
+    } else {
+      // Back room: outfit displays (major upgrades later).
+      drawSuitWall();
     }
 
     drawPlayer(86);
@@ -1101,7 +1203,7 @@
     updateHud();
   }
   // ---- Shop: walk in, chat with the owner, click the wall items ----------
-  let shopWelcomePlayed = false, shopReentryBlocked = false, shopExitBlocked = false;
+  let shopWelcomePlayed = false, shopExitBlocked = false;
   const shopPlayedAmbient = new Set();
   let dialogueLines = [], dialogueIndex = 0, dialogueOpen = false, dialogueOnClose = null;
   const SPEAKERS = { 'shop-owner': 'Shop Owner', jc: 'Jonathan Christmas' };
@@ -1109,11 +1211,13 @@
   function enterShop() {
     fadeTo(() => {
       scene = 'shop';
+      shopRoom = 0;
+      closeUpgradeModal();
       stopHubAmbience();
       shopTheme.play().catch(() => {}); // resumes where it was paused
-      player.x = 62; player.facing = 1; player.walking = false;
+      player.facing = 1; player.walking = false;
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
-      player.x = 110; // just inside, beside the door
+      player.x = SHOP_EXIT_X + 10; // just to the right of the door
       shopExitBlocked = true; // release the key you walked in with first
       updateHud();
     });
@@ -1124,15 +1228,14 @@
       scene = 'hub';
       shopTheme.pause(); // keeps its position for the next visit
       startHubAmbience();
-      // Back outside the shop, facing right. Require a key release before
-      // the door can trigger again, so holding left doesn't bounce him back in.
-      player.x = SHOP_DOOR_X + 25; player.facing = 1; // just right of the shop door
-      shopReentryBlocked = true;
+      // Back outside the shop, facing right, just past the door.
+      player.x = SHOP_DOOR_RIGHT + 23; player.facing = 1;
       player.walking = false;
       player.jumpH = floorHeightAt(player.x); player.jumpV = 0; player.airborne = false;
       updateHud();
     });
   }
+  const touchingShopDoor = () => player.x >= SHOP_DOOR_LEFT && player.x <= SHOP_DOOR_RIGHT;
   function pickAmbientLines() {
     const list = (dialogueData && dialogueData.ambient) || [];
     if (!list.length) return [];
@@ -1190,7 +1293,7 @@
   function hubJump() {
     // Enabled by default in every walking scene; only the flight and the
     // launcher pad opt out.
-    if (active || scene === 'intro' || player.airborne) return;
+    if (active || scene === 'intro' || player.airborne || upgradeModalOpen) return;
     if (scene === 'launcher' && aiming) return; // on the pad, Space launches instead
     player.airborne = true;
     player.jumpV = 11;
@@ -1210,8 +1313,6 @@
     // Walking onto the stairs raises him; walking away lowers him.
     const floorH = floorHeightAt(player.x);
     updateJumpPhysics(dt, floorH);
-    if (!left) shopReentryBlocked = false;
-    if (player.x <= SHOP_DOOR_X) { if (!shopReentryBlocked) { enterShop(); return; } }
     // Climbing either staircase: hand over to the focus view at the 2nd stair.
     const gx = (player.x - HUB_OX) / HUB_K;
     const step = stairIndexAt(gx);
@@ -1267,10 +1368,24 @@
       updateHud();
     });
   }
+  function touchingLaunchpad() {
+    const { k, offsetX } = launcherTransform();
+    const gx = (player.x - offsetX) / k;
+    return Math.abs(gx - LAY.VX) <= LAY.PAD_HALF + 2; // platform width + a little grace
+  }
+  function mountLauncher() {
+    if (scene !== 'launcher' || aiming || active || player.airborne || !touchingLaunchpad()) return;
+    aiming = true;
+    padLocked = true;
+    // Centre him on the piston, same as the flight start position.
+    const { k, offsetX } = launcherTransform();
+    player.x = LAY.VX * k + offsetX;
+    powerLevel = 0; flyAngle = 0; flySpeed = 0;
+    startLaunchTheme();
+  }
   function updateLauncher(dt) {
     const { k, offsetX } = launcherTransform();
     const edges = launcherWalkEdges();
-    const padX = LAY.VX * k + offsetX;
     // Once in position he is held centred on the pad; a fresh direction press
     // releases him so he can step off (the machine then winds down).
     const move = (padLocked || active) ? 0 : (right?1:0) - (left?1:0);
@@ -1290,15 +1405,9 @@
     if (!aiming && left && player.x <= edges.left + .5) { exitLauncher(-1); return; }
     if (!aiming && right && player.x >= edges.right - .5) { exitLauncher(1); return; }
 
-    // The piston is the launchpad: standing on it starts the machine.
-    const onPad = Math.abs(player.x - padX) < 48;
-    if (onPad && !aiming && !active && !player.airborne) {
-      aiming = true;
-      padLocked = true;
-      player.x = padX; // settle onto the piston before it starts moving
-      powerLevel = 0; flyAngle = 0; flySpeed = 0;
-      startLaunchTheme();
-    } else if (!onPad && aiming && !active) {
+    // The piston is the launchpad: Enter mounts him where he stands.
+    const onPad = touchingLaunchpad();
+    if (!onPad && aiming && !active) {
       aiming = false;
       padLocked = false;
       stopLaunchTheme();
@@ -1324,13 +1433,19 @@
     if (step != null && gx > GRID.walkR && move < 0 && step <= LAUNCHER_ENTER_STEP) { enterLauncher(1); return; }
   }
   function updateShop(dt) {
+    if (upgradeModalOpen) return; // frozen while the upgrade window is open
     const move = (right?1:0) - (left?1:0);
     player.walking = move !== 0;
     if (move) { player.facing = move; player.x += move * 2.6 * dt; }
     player.x = Math.max(34, Math.min(W-34, player.x));
     updateJumpPhysics(dt, 0);
-    if (player.x > 80) shopExitBlocked = false; // must step away from the door first
-    if (player.x <= 52 && !shopExitBlocked) exitShop();
+    if (player.x > SHOP_EXIT_X) shopExitBlocked = false; // must step away from the door first
+    // The back room has no doors: the screen edges are the transition.
+    if (shopRoom === 0 && player.x >= W-35) {
+      fadeTo(() => { shopRoom = 1; player.x = 120; player.facing = 1; player.walking = false; });
+    } else if (shopRoom === 1 && player.x <= 35) {
+      fadeTo(() => { shopRoom = 0; player.x = 640; player.facing = -1; player.walking = false; });
+    }
   }
   function finish() {
     active=false; burning=false; left=false; right=false;
@@ -1488,18 +1603,27 @@
   function setRight(v){right=v&&canControl();}
   $('tutorial-play').addEventListener('click',beginCelebration);
   canvas.addEventListener('pointerdown', e => {
-    if (scene !== 'shop') return;
+    if (scene !== 'shop' || dialogueOpen || upgradeModalOpen) return;
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) * canvas.width / r.width;
     const y = (e.clientY - r.top) * canvas.height / r.height;
-    const hit = shopUpgradeRects.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
-    if (hit) levelIndex = hit.level;
+    if (shopRoom === 1) {
+      if (suitRect && x >= suitRect.x && x <= suitRect.x + suitRect.w && y >= suitRect.y && y <= suitRect.y + suitRect.h) openUpgradeModal(SUIT_ITEM);
+      return;
+    }
+    const hit = shopBoxRects.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+    if (hit) openUpgradeModal(UPGRADE_BOXES[hit.i]);
   });
   $('resume').addEventListener('click',()=>setPaused(false));
   window.addEventListener('keydown', (e) => {
-    if(e.code==='Escape'){e.preventDefault();setPaused(!paused);return;}
+    if(e.code==='Escape'){e.preventDefault(); if(upgradeModalOpen){ closeUpgradeModal(); return; } setPaused(!paused);return;}
     if(paused) return;
     if(e.code==='Enter'){
+      if(e.repeat) return;
+      const cont = $('loading-continue');
+      if(cont.classList.contains('ready') && !$('loading-screen').classList.contains('hidden')){
+        e.preventDefault(); cont.click(); return; // same as clicking Continue
+      }
       if(dialogueOpen){e.preventDefault();advanceDialogue();return;}
       if(tutorial.isActive() && $('tutorial-chat').classList.contains('show')){
         e.preventDefault(); $('tutorial-chat').classList.remove('show');
@@ -1507,7 +1631,16 @@
           () => { if (tutorial.isActive()) tutorial.showPlay(); });
         return;
       }
-      if(scene === 'shop'){e.preventDefault(); startShopDialogue(); return;}
+      if(scene === 'hub' && touchingShopDoor()){ e.preventDefault(); enterShop(); return; }
+      if(upgradeModalOpen){ e.preventDefault(); closeUpgradeModal(); return; }
+      if(scene === 'shop'){
+        e.preventDefault();
+        if(shopRoom === 1) return; // no door here; leaving is at the screen edge
+        if(player.x <= SHOP_EXIT_X){ if(!shopExitBlocked) exitShop(); }
+        else startShopDialogue();
+        return;
+      }
+      if(scene === 'launcher' && !aiming && touchingLaunchpad()){ e.preventDefault(); mountLauncher(); return; }
     }
     if(e.code==='Space'){
       if(!gameStarted){
@@ -1848,6 +1981,8 @@
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
+    ...UPGRADE_BOXES.map(b => ({ url: b.icon, type: 'image' })),
+    { url: 'christmas-man-suit.png', type: 'image' },
     { url: 'fonts/molle.woff2', type: 'font' },
     { url: 'dialogue.json', type: 'json' },
     { url: 'music/this-generous-man/jolly.mp3', type: 'audio' },
