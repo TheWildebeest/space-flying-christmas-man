@@ -105,5 +105,3 @@ Here's a big, deliberately loose brainstorm, grouped by why it could be up there
  - A silhouette of Santa disappearing down a chimney – as a collectible, he's just a red shape     
  - A second, smaller sleigh – a drone-sleigh    
  - A snowball with a pebble in it – the only hazard in the list 
-      
-If you want a first implementation set, I'd pick a mix of silhouettes that read at small size against the dark sky: candy cane, gift, bell, star, lantern, firework, flying reindeer, snowman-with-child – that gives you common, uncommon, rare and a couple of "wow" ones.
