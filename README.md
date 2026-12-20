@@ -126,3 +126,128 @@ One IIFE in `index.html`:
 - **Single character atlas:** once all movements and sprites are final, pack the idle / walk / jump frames into one atlas and switch states by moving `background-position` only. Swapping `background-image` can blank a frame while the browser decodes the new sheet; the atlas removes that class of flicker for good.
 
 - **Add WebLLM to chat with Jonathan Christmas!!!**
+
+- **Add tests.** Cover the current behaviour before any refactor. Brain-dump of candidate test titles:
+  - loading: bar reaches 100%
+  - loading: Continue appears when ready
+  - loading: Enter activates Continue
+  - loading: Enter does nothing before ready
+  - loading: Enter does not double-fire the Continue handler
+  - loading: Continue unlocks audio and shows the menu
+  - menu: Play skips the tutorial
+  - menu: Tutorial starts the walk-in
+  - tutorial: Jonathan walks in and arrives
+  - tutorial: left/right scroll the world
+  - tutorial: releasing a direction returns to idle
+  - tutorial: jump prompt appears after both directions
+  - tutorial: PLAY appears after the first jump
+  - tutorial: Enter opens the chat dialogue
+  - tutorial: chat dialogue closes and reveals PLAY
+  - tutorial: celebration fades into the game
+  - hub: intro walk-in ends at the start position
+  - hub: left/right move Jonathan
+  - hub: jump works
+  - hub: stairs raise and lower him by step height
+  - hub: climbing the left stairs at the 2nd step enters the launcher
+  - hub: climbing the right stairs at the 2nd step enters the launcher
+  - hub: descending the stairs does not enter the launcher
+  - hub: shop prompt only appears within the door bounds
+  - hub: Enter at the shop door enters the shop
+  - hub: no shop prompt outside the door bounds
+  - sleigh: right launcher exit lands him on the 2nd stair
+  - sleigh: climbing left re-enters the launcher on the 3rd stair facing left
+  - sleigh: sleigh is drawn on the ground
+  - sleigh: weather matches the equipped level
+  - sleigh: jump works
+  - launcher: enter from the left appears on the left 3rd stair facing right
+  - launcher: enter from the right appears on the right 3rd stair facing left
+  - launcher: turning back at the 3rd stair returns to the hub at the 2nd stair
+  - launcher: mount prompt shows when touching the pad
+  - launcher: mount prompt hides just outside the platform width
+  - launcher: Enter mounts only within the platform width
+  - launcher: mounting snaps to the piston centre
+  - launcher: mounting starts the pressure meter and launch theme
+  - launcher: Enter while aiming does nothing
+  - launcher: Space while aiming launches
+  - launcher: Space off the pad jumps
+  - launcher: a fresh direction press releases the pad
+  - launcher: walking off the pad winds the machine down
+  - launcher: pressure follows piston height
+  - launcher: pressure is 0 at the bottom and 100 at the top
+  - launcher: flywheel speed is constant
+  - launcher: non-circular gears shape the crank speed
+  - launcher: pressure changes slowly near 0% and quickly near 100%
+  - launcher: launch boost equals the captured power level
+  - launcher: 100% gives the maximum boost
+  - launcher: 0% gives the minimum boost
+  - launcher: flywheel coasts to a stop after leaving
+  - launcher: wind loops in the focus view
+  - launcher: wind fades in on entry and out on exit
+  - launcher: wind continues during flight
+  - launcher: left edge exit places him on the left
+  - launcher: right edge exit places him on the right
+  - launcher: piston chamber frame draws in front of Jonathan
+  - launcher: Jonathan rides the pad vertically
+  - shop: Enter at the door enters
+  - shop: entry position is just right of the door
+  - shop: talk prompt shows on entry
+  - shop: Enter away from the door starts dialogue
+  - shop: dialogue advances and closes with Enter
+  - shop: prompt hides during dialogue
+  - shop: touching the door shows the exit prompt
+  - shop: Enter at the door exits
+  - shop: exit places him right of the door
+  - shop: 4x4 shelf grid renders 16 boxes
+  - shop: box colours match their asset groups
+  - shop: clicking a box opens its modal with the right title
+  - shop: clicking the backdrop closes the modal
+  - shop: Close button closes the modal
+  - shop: Escape closes the modal instead of pausing
+  - shop: Enter closes the modal
+  - shop: movement is frozen while the modal is open
+  - shop: jump is disabled while the modal is open
+  - shop: right edge fades into the back room
+  - shop: back room is empty
+  - shop: left edge fades back to the shop
+  - shop: room transitions use a fade
+  - shop: boxes are not clickable in the back room
+  - shop: music starts on entry
+  - shop: music pauses on exit and resumes at the same position
+  - shop: music pauses with the pause screen
+  - shop: exit prompt is hidden while shopExitBlocked
+  - flight: Space launches with the meter's boost
+  - flight: holding Space burns fuel and climbs
+  - flight: releasing Space stops thrust
+  - flight: left/right steer and tilt
+  - flight: down settles the rocket
+  - flight: fuel drains and clamps at 0
+  - flight: Santa flips at the top of the arc
+  - flight: thrust pushes down after flipping
+  - flight: landing returns to the hub
+  - flight: flight theme starts at the offset
+  - flight: flight theme stops at the apex
+  - flight: altitude HUD updates in metres
+  - flight: boost display shows the captured percentage
+  - audio: menu theme plays on Continue
+  - audio: menu theme stops on entering the hub
+  - audio: hub is silent
+  - audio: launch theme starts and stops with aiming
+  - audio: pause suspends audio and resume restores it
+  - input: Enter key repeat does not double-toggle interactions
+  - input: Escape toggles pause and resumes
+  - input: window blur pauses and clears held keys
+  - input: held directions do not leak between scenes
+  - render: every scene draws without throwing
+  - render: sprites are loaded before use
+  - render: weather differs between snow and storm
+  - geometry: floorHeightAt matches each stair surface
+  - geometry: assemblySurfaceY is null off the structure
+  - geometry: stairIndexAt boundaries
+  - geometry: crankAngleFromWheel is monotonic when variation < 1
+  - geometry: crankAngleFromWheel is periodic
+  - geometry: pressureFromAngle stays within 0..100
+  - geometry: launcherGeometry never takes the root of a negative
+  - assets: every preloaded file returns 200 and decodes
+  - smoke: no console errors on load
+
+- **Refactor to create scene modularity and set up a DDD-based upgrades system.**
