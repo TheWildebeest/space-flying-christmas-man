@@ -106,6 +106,7 @@ One IIFE in `index.html`:
 | Jonathan's start position | Currently he walks to the centre of the screen. Instead I'd like for him to walk until he's just past the shop, on the snow. | ❌ |
 | One chat per shop | Should only be able to speak to the shopkeeper once per visit | ❌ |
 | Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ❌ |
+| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | ❌ |
 <!-- |---|---|---| -->
 
 ## Bugs
@@ -119,6 +120,7 @@ One IIFE in `index.html`:
 | Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ❌ |
 | Jonathan appears in front of the flywheel | When walking on the launcher, Jonathan should be behind the machinery | ❌ |
 | Right stairs not flush with left canvas border | In the sleigh scene the stairs need to be moved left so they are at the edge of the canvas| ❌ |
+| Upgrades shelves too low | Move the shelves up so the Jonathan does not cover them when he walks past | ❌ |
 <!-- |---|---|---| -->
 
 ## TODO - misc
