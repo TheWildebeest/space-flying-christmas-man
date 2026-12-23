@@ -5,7 +5,7 @@ Single-file HTML5 canvas game about Jonathan Christmas riding a rocket through a
 ## Run
 
 ```sh
-./serve.sh          # http://localhost:8000/
+./serve.sh          # http://localhost:9627/
 ./serve.sh 8080     # custom port
 ```
 
@@ -107,6 +107,7 @@ One IIFE in `index.html`:
 | One chat per shop | Should only be able to speak to the shopkeeper once per visit | ❌ |
 | Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ❌ |
 | Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | ❌ |
+| Save game automatically | Store game state locally and resume when the game is opened and Play is clicked next time. Add a menu option to start a new game. | ❌ |
 <!-- |---|---|---| -->
 
 ## Bugs
