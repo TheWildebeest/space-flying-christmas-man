@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher prototype - Extended rod + reversed link + crank</title>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; display: grid; place-items: center; background: #101a35;
+    font-family: system-ui, sans-serif; color: #e8f0ff; }
+  canvas { display: block; max-width: 100vw; height: auto;
+    border: 2px solid #52668e; border-radius: 16px; background: #8bd5f5; }
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+(() => {
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const W = 960, H = 540, GROUND = 438;
+  const MODE = 'crank'; // 'yoke' | 'crank'
+
+  // ---- same constants as the game ----
+  const POWER_SWEEP_SECONDS = 0.8;
+  const GEAR = { variation: 0.55, turns: 1, phase: Math.PI, lobes: 2, visualAmp: 0.10 };
+  function crankAngleFromWheel(theta) {
+    const t = theta * GEAR.turns;
+    return t - GEAR.variation * Math.sin(t + GEAR.phase) + GEAR.variation * Math.sin(GEAR.phase);
+  }
+  const LAY = {
+    WX: 240, WY: 320, CRANK_R: 22, ROD_L: 230, GUIDE_Y: 320,
+    FLY_X: 198, FLY_R: 52,
+    VX: 355,             // piston centreline = apparatus centre
+    LINK_L: 138, PAD_LIFT: 60,
+    CRANK_LINK: 116, CC_Y: 340, CRANK_R2: 18,
+  };
+  const BRASS = '#c9a227', BRASS_D = '#8a6d1d', BRASS_L = '#e8c96a',
+        COPPER = '#b87333', COPPER_D = '#6f4420', IRON = '#2b2830', IRON_L = '#47434d',
+        WOOD = '#4a2f1c', WOOD_L = '#6b4526', CREAM = '#f2e6c8';
+  let flyAngle = 0, last = 0, crankPhi = 0;
+
+  // ---- first stage: exactly the game's slider-crank ----
+  function stage1() {
+    const th = -crankAngleFromWheel(flyAngle);
+    const pinX = LAY.WX + LAY.CRANK_R*Math.cos(th);
+    const pinY = LAY.WY + LAY.CRANK_R*Math.sin(th);
+    const crossX = pinX + Math.sqrt(LAY.ROD_L*LAY.ROD_L - (pinY - LAY.GUIDE_Y)**2);
+    return { th, pinX, pinY, crossX };
+  }
+  function yokeState() {
+    const s = stage1();
+    const dx = s.crossX - LAY.VX;
+    const sliderY = LAY.GUIDE_Y + Math.sqrt(Math.max(0, LAY.LINK_L*LAY.LINK_L - dx*dx));
+    return { ...s, sliderY, padY: sliderY - LAY.PAD_LIFT };
+  }
+  function crankState() {
+    const s = stage1();
+    const P = { x: s.crossX, y: LAY.GUIDE_Y }, C = { x: LAY.VX, y: LAY.CC_Y };
+    const R = LAY.CRANK_R2, L = LAY.CRANK_LINK;
+    const dx = P.x-C.x, dy = P.y-C.y, d = Math.hypot(dx, dy);
+    const a = (R*R - L*L + d*d) / (2*d);
+    const h = Math.sqrt(Math.max(0, R*R - a*a));
+    const ux = dx/d, uy = dy/d;
+    const bx = C.x + a*ux, by = C.y + a*uy;
+    const q1 = { x: bx - h*uy, y: by + h*ux };
+    const q2 = { x: bx + h*uy, y: by - h*ux };
+    // Keep the crank turning one way (the flywheel carries it through the
+    // dead points): take the smallest forward step, tolerating rounding.
+    const norm = dd => { while (dd > Math.PI) dd -= Math.PI*2; while (dd <= -Math.PI) dd += Math.PI*2; return dd; };
+    const step = dd => { dd = norm(dd); return dd >= -0.02 ? dd : dd + Math.PI*2; };
+    const d1 = step(Math.atan2(q1.y-C.y, q1.x-C.x) - crankPhi);
+    const d2 = step(Math.atan2(q2.y-C.y, q2.x-C.x) - crankPhi);
+    crankPhi += Math.min(d1, d2);
+    const q = { x: C.x + R*Math.cos(crankPhi), y: C.y + R*Math.sin(crankPhi) };
+    return { ...s, q, padY: q.y - 20 };
+  }
+  const state = () => MODE === 'yoke' ? yokeState() : crankState();
+
+  // ---- drawing ----
+  function drawStaircase(x, steps, w, h, dir) {
+    for (let i = 0; i < steps; i++) {
+      const hh = (steps - i) * h;
+      const sx = dir > 0 ? x + i*w : x - (i + 1)*w;
+      ctx.fillStyle = '#3a4a66'; ctx.fillRect(sx, GROUND - hh, w, hh);
+      ctx.fillStyle = '#8fa6c8'; ctx.fillRect(sx, GROUND - hh, w, 3);
+    }
+  }
+  // ---- exact copy from the game ----
+  function drawNonCircularGear(cx, cy, R, rot, color) {
+    const amp = GEAR.visualAmp, lobes = GEAR.lobes;
+    const radius = a => R * (1 + amp*Math.cos(lobes*(a - rot)));
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.beginPath();
+    for (let i = 0; i <= 72; i++) {
+      const a = i/72 * Math.PI*2, r = radius(a);
+      const x = Math.cos(a)*r, y = Math.sin(a)*r;
+      if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    ctx.strokeStyle = '#8a6d1d'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = '#e8c96a'; ctx.lineWidth = 1.5;
+    for (let i = 0; i < 26; i++) {
+      const a = i/26 * Math.PI*2, r = radius(a);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a)*(r-2), Math.sin(a)*(r-2));
+      ctx.lineTo(Math.cos(a)*(r+2.5), Math.sin(a)*(r+2.5));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#2b2830'; ctx.beginPath(); ctx.arc(0, 0, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  function drawTank(padY) {
+    const x = 430, y = 356, w = 120, h = 80;
+    ctx.fillStyle = COPPER_D;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 26) : ctx.rect(x, y, w, h); ctx.fill();
+    ctx.fillStyle = COPPER;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x+4, y+4, w-8, h-8, 22) : ctx.rect(x+4, y+4, w-8, h-8); ctx.fill();
+    ctx.fillStyle = BRASS;
+    for (const bx of [x+30, x+90]) ctx.fillRect(bx-3, y, 9, h);
+    const gx = 490, gy = 396, gr = 30;
+    const p = Math.max(0, Math.min(1, (padY - 280) / 90));
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(gx, gy, gr+6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS;   ctx.beginPath(); ctx.arc(gx, gy, gr+2, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = CREAM;   ctx.beginPath(); ctx.arc(gx, gy, gr-4, 0, Math.PI*2); ctx.fill();
+    const ga = Math.PI*.75 + p*Math.PI*1.5;
+    ctx.strokeStyle = '#a8171f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ga)*(gr-9), gy + Math.sin(ga)*(gr-9)); ctx.stroke();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI*2); ctx.fill();
+  }
+  function drawPad(fy) {
+    ctx.fillStyle = '#b8332f'; ctx.fillRect(LAY.VX-8, fy-24, 16, 24);
+    ctx.fillStyle = '#e9b995'; ctx.beginPath(); ctx.arc(LAY.VX, fy-30, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(LAY.VX-9, fy-34, 18, 4);
+    ctx.fillStyle = '#b8332f'; ctx.beginPath(); ctx.arc(LAY.VX, fy-36, 5, Math.PI, 0); ctx.fill();
+    // ---- exact copy from the game ----
+    ctx.fillStyle = BRASS_D; ctx.fillRect(LAY.VX-20, fy, 40, 8);
+    ctx.fillStyle = BRASS;   ctx.fillRect(LAY.VX-20, fy, 40, 4);
+  }
+  function draw() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#1c2c4a'); sky.addColorStop(.55, '#4f6f95'); sky.addColorStop(1, '#c9dcee');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#9db8de'; ctx.fillRect(0, GROUND-10, W, 10);
+    ctx.fillStyle = '#f4f8ff'; ctx.fillRect(0, GROUND, W, H-GROUND);
+
+    drawStaircase(150, 6, 22, 18, -1);
+    drawStaircase(560, 6, 22, 18, 1);
+    ctx.fillStyle = WOOD; ctx.fillRect(150, 432, 410, 42);
+    ctx.fillStyle = WOOD_L; ctx.fillRect(150, 432, 410, 7);
+
+    const s = state();
+    drawTank(s.padY);
+
+    // supports (same as the game)
+    ctx.fillStyle = IRON_L; ctx.fillRect(LAY.FLY_X-14, LAY.WY+20, 28, 432-(LAY.WY+20));
+    ctx.fillStyle = IRON;   ctx.fillRect(LAY.FLY_X-8, LAY.WY+20, 16, 432-(LAY.WY+20));
+    ctx.fillStyle = IRON_L; ctx.fillRect(LAY.WX-16, LAY.WY+20, 32, 432-(LAY.WY+20));
+    ctx.fillStyle = IRON;   ctx.fillRect(LAY.WX-10, LAY.WY+20, 20, 432-(LAY.WY+20));
+
+    // ---- flywheel: exact copy from the game ----
+    ctx.save();
+    ctx.translate(LAY.FLY_X, LAY.WY);
+    ctx.rotate(flyAngle);
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = i*Math.PI/3;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a)*(LAY.FLY_R-6), Math.sin(a)*(LAY.FLY_R-6)); ctx.stroke();
+    }
+    ctx.strokeStyle = IRON; ctx.lineWidth = 13;
+    ctx.beginPath(); ctx.arc(0, 0, LAY.FLY_R, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(0, 0, LAY.FLY_R, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = BRASS_L;
+    for (let i = 0; i < 12; i++) {
+      const a = i*Math.PI/6;
+      ctx.beginPath(); ctx.arc(Math.cos(a)*LAY.FLY_R, Math.sin(a)*LAY.FLY_R, 2.6, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+
+    // ---- gear pair: exact copy from the game ----
+    drawNonCircularGear(LAY.FLY_X, LAY.WY, 21, flyAngle, BRASS_D);
+    drawNonCircularGear(LAY.WX, LAY.WY, 21, -crankAngleFromWheel(flyAngle) + Math.PI/2, BRASS);
+
+    // crank arm + bearing cap (same as the game)
+    ctx.strokeStyle = IRON; ctx.lineWidth = 8; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(LAY.WX, LAY.WY); ctx.lineTo(s.pinX, s.pinY); ctx.stroke();
+    ctx.fillStyle = IRON;   ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 12, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS;  ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = IRON;   ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 4, 0, Math.PI*2); ctx.fill();
+
+    // horizontal guide (extended so the longer rod has a track)
+    ctx.fillStyle = IRON; ctx.fillRect(256, LAY.GUIDE_Y-10, 280, 6); ctx.fillRect(256, LAY.GUIDE_Y+6, 280, 6);
+    ctx.fillStyle = IRON_L; ctx.fillRect(256, LAY.GUIDE_Y-10, 280, 2); ctx.fillRect(256, LAY.GUIDE_Y+6, 280, 2);
+
+    // ---- connecting rod: same drawing, only ROD_L is longer ----
+    ctx.strokeStyle = IRON; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s.pinX, s.pinY); ctx.lineTo(s.crossX, LAY.GUIDE_Y); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(s.pinX, s.pinY); ctx.lineTo(s.crossX, LAY.GUIDE_Y); ctx.stroke();
+    ctx.strokeStyle = BRASS_L; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(s.pinX, s.pinY); ctx.lineTo(s.crossX, LAY.GUIDE_Y); ctx.stroke();
+
+    // ---- crank pin + crosshead: exact copy from the game ----
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(s.pinX, s.pinY, 9, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_L; ctx.beginPath(); ctx.arc(s.pinX, s.pinY, 5, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = IRON;  ctx.fillRect(s.crossX-18, LAY.GUIDE_Y-9, 36, 18);
+    ctx.fillStyle = BRASS; ctx.fillRect(s.crossX-14, LAY.GUIDE_Y-6, 28, 12);
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(s.crossX, LAY.GUIDE_Y, 5, 0, Math.PI*2); ctx.fill();
+
+    // ---- vertical guide at the apparatus centre ----
+    ctx.fillStyle = IRON; ctx.fillRect(LAY.VX-24, 250, 6, 180); ctx.fillRect(LAY.VX+18, 250, 6, 180);
+    ctx.fillStyle = IRON_L; ctx.fillRect(LAY.VX-18, 250, 4, 180); ctx.fillRect(LAY.VX+14, 250, 4, 180);
+
+    // ---- new: the link, reversed, and the second stage ----
+    const endX = MODE === 'yoke' ? LAY.VX : s.q.x;
+    const endY = MODE === 'yoke' ? s.sliderY : s.q.y;
+    ctx.strokeStyle = IRON; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(s.crossX, LAY.GUIDE_Y); ctx.lineTo(endX, endY); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(s.crossX, LAY.GUIDE_Y); ctx.lineTo(endX, endY); ctx.stroke();
+
+    if (MODE === 'yoke') {
+      const y = s.sliderY;
+      ctx.strokeStyle = IRON; ctx.lineWidth = 12; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(LAY.VX-34, y); ctx.lineTo(LAY.VX+34, y); ctx.stroke();
+      ctx.strokeStyle = BRASS; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(LAY.VX-34, y); ctx.lineTo(LAY.VX+34, y); ctx.stroke();
+      ctx.strokeStyle = '#120c07'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(LAY.VX-22, y); ctx.lineTo(LAY.VX+22, y); ctx.stroke();
+    } else {
+      ctx.fillStyle = IRON_L; ctx.beginPath(); ctx.arc(LAY.VX, LAY.CC_Y, 28, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = IRON;  ctx.beginPath(); ctx.arc(LAY.VX, LAY.CC_Y, 22, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = IRON; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(LAY.VX, LAY.CC_Y); ctx.lineTo(s.q.x, s.q.y); ctx.stroke();
+      ctx.strokeStyle = BRASS; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(LAY.VX, LAY.CC_Y); ctx.lineTo(s.q.x, s.q.y); ctx.stroke();
+      const y = s.q.y;
+      ctx.strokeStyle = IRON; ctx.lineWidth = 12; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(LAY.VX-34, y); ctx.lineTo(LAY.VX+34, y); ctx.stroke();
+      ctx.strokeStyle = BRASS; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(LAY.VX-34, y); ctx.lineTo(LAY.VX+34, y); ctx.stroke();
+      ctx.strokeStyle = '#120c07'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(LAY.VX-22, y); ctx.lineTo(LAY.VX+22, y); ctx.stroke();
+      ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.VX, LAY.CC_Y, 8, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(endX, endY, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_L; ctx.beginPath(); ctx.arc(endX, endY, 4, 0, Math.PI*2); ctx.fill();
+
+    // ---- piston rod + pad ----
+    ctx.strokeStyle = IRON_L; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(LAY.VX, s.padY); ctx.lineTo(LAY.VX, endY); ctx.stroke();
+    drawPad(s.padY);
+
+    // ---- chamber window in front ----
+    ctx.fillStyle = 'rgba(248,238,214,0.07)'; ctx.fillRect(LAY.VX-18, 242, 36, 116);
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 4; ctx.strokeRect(LAY.VX-20, 240, 40, 120);
+    ctx.fillStyle = BRASS; ctx.fillRect(LAY.VX-22, 238, 44, 8);
+
+    // label
+    ctx.fillStyle = 'rgba(16,26,53,0.75)'; ctx.fillRect(16, 16, 320, 34);
+    ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 17px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Extended rod + reversed link + crank', 28, 39);
+  }
+  function frame(t) {
+    const dt = Math.min((t - last) / 1000 || 0.016, 0.05); last = t;
+    flyAngle = (flyAngle + dt * Math.PI / POWER_SWEEP_SECONDS) % (Math.PI * 2);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

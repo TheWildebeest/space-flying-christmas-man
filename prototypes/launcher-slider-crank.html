@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher prototype - Vertical slider-crank</title>
+<style>
+  html, body { height: 100%; }
+  body { margin: 0; display: grid; place-items: center; background: #101a35;
+    font-family: system-ui, sans-serif; color: #e8f0ff; }
+  canvas { display: block; max-width: 100vw; height: auto;
+    border: 2px solid #52668e; border-radius: 16px; background: #8bd5f5; }
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="540"></canvas>
+<script>
+(() => {
+  const c = document.getElementById('c'), ctx = c.getContext('2d');
+  const W = 960, H = 540, GROUND = 438;
+  const MODE = 'rod'; // 'yoke' | 'rod'
+  const LAY = {
+    VX: 355,        // piston / crank centreline (apparatus centre)
+    CY: 380,        // crank centre
+    CRANK_R: 24,    // crank radius -> pad stroke is roughly 2R
+    ROD_L: 70,      // connecting rod (rod version)
+    PAD_OFF: 80,    // pad height above the yoke
+    WX: 240, WY: 320,
+    FLY_X: 198, FLY_R: 52,
+  };
+  const BRASS='#c9a227', BRASS_D='#8a6d1d', BRASS_L='#e8c96a',
+        COPPER='#b87333', COPPER_D='#6f4420', IRON='#2b2830', IRON_L='#47434d',
+        WOOD='#4a2f1c', WOOD_L='#6b4526', CREAM='#f2e6c8';
+  let th = 0, last = 0;
+
+  const pin = () => ({ x: LAY.VX + LAY.CRANK_R*Math.cos(th), y: LAY.CY + LAY.CRANK_R*Math.sin(th) });
+  function stage2() {
+    const p = pin();
+    if (MODE === 'yoke') return { p, sliderY: p.y, padY: p.y - LAY.PAD_OFF };
+    const dx = p.x - LAY.VX;
+    const dy = Math.sqrt(Math.max(0, LAY.ROD_L*LAY.ROD_L - dx*dx));
+    const sliderY = p.y - dy; // piston rides above the crank
+    return { p, sliderY, padY: sliderY - 10 };
+  }
+
+  function drawStaircase(x, steps, w, h, dir) {
+    for (let i = 0; i < steps; i++) {
+      const hh = (steps - i) * h;
+      const sx = dir > 0 ? x + i*w : x - (i + 1)*w;
+      ctx.fillStyle = '#3a4a66'; ctx.fillRect(sx, GROUND - hh, w, hh);
+      ctx.fillStyle = '#8fa6c8'; ctx.fillRect(sx, GROUND - hh, w, 3);
+    }
+  }
+  function drawGear(cx, cy, r, rot) {
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(0, 0, r-3, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 2;
+    for (let i = 0; i < 22; i++) {
+      const a = i/22*Math.PI*2 + rot;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a)*(r-3), Math.sin(a)*(r-3));
+      ctx.lineTo(Math.cos(a)*(r+2.5), Math.sin(a)*(r+2.5));
+      ctx.stroke();
+    }
+    ctx.fillStyle = IRON; ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+  function drawFlywheel() {
+    ctx.save(); ctx.translate(LAY.FLY_X, LAY.WY); ctx.rotate(th);
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = i*Math.PI/3;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a)*(LAY.FLY_R-6), Math.sin(a)*(LAY.FLY_R-6)); ctx.stroke();
+    }
+    ctx.strokeStyle = IRON; ctx.lineWidth = 13; ctx.beginPath(); ctx.arc(0, 0, LAY.FLY_R, 0, Math.PI*2); ctx.stroke();
+    ctx.strokeStyle = BRASS; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, LAY.FLY_R, 0, Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+  function drawTank() {
+    const x = 430, y = 356, w = 120, h = 80;
+    ctx.fillStyle = COPPER_D;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, 26) : ctx.rect(x, y, w, h); ctx.fill();
+    ctx.fillStyle = COPPER;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x+4, y+4, w-8, h-8, 22) : ctx.rect(x+4, y+4, w-8, h-8); ctx.fill();
+    ctx.fillStyle = BRASS;
+    for (const bx of [x+30, x+90]) ctx.fillRect(bx-3, y, 9, h);
+    // gauge
+    const gx = 490, gy = 396, gr = 30;
+    const s = stage2();
+    const p = Math.max(0, Math.min(1, (s.padY - 276) / 48));
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(gx, gy, gr+6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS;   ctx.beginPath(); ctx.arc(gx, gy, gr+2, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = CREAM;   ctx.beginPath(); ctx.arc(gx, gy, gr-4, 0, Math.PI*2); ctx.fill();
+    const ga = Math.PI*.75 + p*Math.PI*1.5;
+    ctx.strokeStyle = '#a8171f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ga)*(gr-9), gy + Math.sin(ga)*(gr-9)); ctx.stroke();
+    ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI*2); ctx.fill();
+  }
+  function drawPad(fy) {
+    // rider marker so the pad's travel is easy to read
+    ctx.fillStyle = '#b8332f'; ctx.fillRect(LAY.VX-8, fy-24, 16, 24);
+    ctx.fillStyle = '#e9b995'; ctx.beginPath(); ctx.arc(LAY.VX, fy-30, 6, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(LAY.VX-9, fy-34, 18, 4);
+    ctx.fillStyle = '#b8332f'; ctx.beginPath(); ctx.arc(LAY.VX, fy-36, 5, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = BRASS_D; ctx.fillRect(LAY.VX-22, fy, 44, 8);
+    ctx.fillStyle = BRASS;   ctx.fillRect(LAY.VX-22, fy, 44, 4);
+  }
+  function draw() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#1c2c4a'); sky.addColorStop(.55, '#4f6f95'); sky.addColorStop(1, '#c9dcee');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    // ground
+    ctx.fillStyle = '#9db8de'; ctx.fillRect(0, GROUND-10, W, 10);
+    ctx.fillStyle = '#f4f8ff'; ctx.fillRect(0, GROUND, W, H-GROUND);
+
+    drawStaircase(150, 6, 22, 18, -1);
+    drawStaircase(560, 6, 22, 18, 1);
+
+    // plinth
+    ctx.fillStyle = WOOD; ctx.fillRect(150, 432, 410, 42);
+    ctx.fillStyle = WOOD_L; ctx.fillRect(150, 432, 410, 7);
+
+    drawTank();
+
+    // drive: flywheel, gear pair, shaft down to the centred crank
+    drawFlywheel();
+    drawGear(LAY.FLY_X, LAY.WY, 21, th);
+    drawGear(LAY.WX, LAY.WY, 21, th + Math.PI/2);
+    ctx.strokeStyle = IRON; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(LAY.WX, LAY.WY); ctx.lineTo(LAY.VX, LAY.CY); ctx.stroke();
+    ctx.strokeStyle = IRON_L; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(LAY.WX, LAY.WY); ctx.lineTo(LAY.VX, LAY.CY); ctx.stroke();
+
+    // crank disc at the apparatus centre
+    ctx.fillStyle = IRON_L; ctx.beginPath(); ctx.arc(LAY.VX, LAY.CY, 28, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = IRON;  ctx.beginPath(); ctx.arc(LAY.VX, LAY.CY, 22, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.VX, LAY.CY, 8, 0, Math.PI*2); ctx.fill();
+
+    const s = stage2();
+    // piston rod + pad
+    ctx.strokeStyle = IRON_L; ctx.lineWidth = 8;
+    ctx.beginPath(); ctx.moveTo(LAY.VX, s.padY); ctx.lineTo(LAY.VX, s.sliderY); ctx.stroke();
+    drawPad(s.padY);
+
+    if (MODE === 'yoke') {
+      const y = s.sliderY;
+      const half = LAY.CRANK_R + 30;
+      ctx.strokeStyle = IRON; ctx.lineWidth = 12; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(LAY.VX-half, y); ctx.lineTo(LAY.VX+half, y); ctx.stroke();
+      ctx.strokeStyle = BRASS; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(LAY.VX-half, y); ctx.lineTo(LAY.VX+half, y); ctx.stroke();
+      ctx.strokeStyle = '#120c07'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(LAY.VX-LAY.CRANK_R-10, y); ctx.lineTo(LAY.VX+LAY.CRANK_R+10, y); ctx.stroke();
+    } else {
+      // connecting rod from crank pin to the vertical crosshead
+      ctx.strokeStyle = IRON; ctx.lineWidth = 9; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s.p.x, s.p.y); ctx.lineTo(LAY.VX, s.sliderY); ctx.stroke();
+      ctx.strokeStyle = BRASS; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(s.p.x, s.p.y); ctx.lineTo(LAY.VX, s.sliderY); ctx.stroke();
+      ctx.fillStyle = IRON; ctx.fillRect(LAY.VX-16, s.sliderY-8, 32, 16);
+      ctx.fillStyle = BRASS; ctx.fillRect(LAY.VX-12, s.sliderY-5, 24, 10);
+    }
+    // crank pin
+    ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(s.p.x, s.p.y, 8, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = BRASS_L; ctx.beginPath(); ctx.arc(s.p.x, s.p.y, 4, 0, Math.PI*2); ctx.fill();
+
+    // chamber window in front of the piston
+    ctx.fillStyle = 'rgba(248,238,214,0.07)'; ctx.fillRect(LAY.VX-18, 242, 36, 116);
+    ctx.strokeStyle = BRASS_D; ctx.lineWidth = 4; ctx.strokeRect(LAY.VX-20, 240, 40, 120);
+    ctx.fillStyle = BRASS; ctx.fillRect(LAY.VX-22, 238, 44, 8);
+
+    // labels
+    ctx.fillStyle = 'rgba(16,26,53,0.75)'; ctx.fillRect(16, 16, 250, 34);
+    ctx.fillStyle = '#e8f0ff'; ctx.font = 'bold 17px system-ui, sans-serif'; ctx.textAlign = 'left';
+    ctx.fillText('Vertical slider-crank', 28, 39);
+  }
+  function frame(t) {
+    const dt = Math.min((t - last) / 1000 || 0.016, 0.05); last = t;
+    th = (th + dt * 2.2) % (Math.PI * 2);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

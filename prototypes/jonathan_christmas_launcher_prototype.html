@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jonathan Christmas: The Great Ascent</title>
+<style>
+  :root { color-scheme: dark; --ink:#f4f1e8; --muted:#aeb8c6; --red:#c94c4c; --green:#6fa58b; }
+  * { box-sizing:border-box }
+  body { margin:0; min-height:100vh; background:#101923; color:var(--ink); font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif; display:flex; justify-content:center; padding:22px; }
+  .wrap { width:min(1100px,100%); }
+  header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin:0 0 14px; }
+  h1 { margin:0; font-size:clamp(20px,3vw,30px); letter-spacing:.02em; }
+  .sub { color:var(--muted); font-size:13px; margin-top:5px; }
+  .chip { border:1px solid #405263; border-radius:999px; padding:7px 11px; color:#d5e0e9; font-size:12px; white-space:nowrap; }
+  .stage { position:relative; border:1px solid #394b5d; border-radius:16px; overflow:hidden; background:#172838; box-shadow:0 18px 60px #0008; }
+  canvas { display:block; width:100%; height:auto; aspect-ratio:16/9; }
+  .hud { position:absolute; inset:14px 14px auto; display:flex; justify-content:space-between; gap:12px; pointer-events:none; }
+  .panel { background:#101923d9; border:1px solid #536576aa; border-radius:12px; padding:10px 13px; backdrop-filter:blur(5px); min-width:155px; }
+  .eyebrow { color:#9fb0bf; font-size:10px; text-transform:uppercase; letter-spacing:.13em; }
+  .value { font-size:22px; font-weight:750; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .meter { width:190px; max-width:32vw; }
+  .track { height:10px; background:#344554; border-radius:10px; overflow:hidden; margin:8px 0 5px; }
+  .fill { height:100%; width:0%; background:linear-gradient(90deg,#d28d49,#e6d16c,#8bd2a6); border-radius:10px; }
+  .meter small { color:#b8c5d0; font-size:11px; }
+  .bottom { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 2px 0; flex-wrap:wrap; }
+  .hint { color:#bdc8d2; font-size:13px; }
+  button { cursor:pointer; border:1px solid #a6c4b5; border-radius:10px; background:#477b67; color:white; padding:10px 16px; font-weight:700; font-size:13px; }
+  button:hover { background:#579477; }
+  button:focus-visible { outline:3px solid #f4d77a; outline-offset:3px; }
+  .instructions { margin-top:15px; display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .instructions div { border:1px solid #334656; border-radius:11px; padding:11px 12px; color:#bac6d0; font-size:12px; line-height:1.45; }
+  .instructions b { display:block; color:#f1eee5; font-size:12px; margin-bottom:3px; }
+  @media(max-width:620px) { body{padding:10px}.hud{inset:8px;}.panel{padding:7px 9px;min-width:0}.value{font-size:17px}.meter{width:125px}.instructions{grid-template-columns:1fr}.chip{display:none} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Jonathan Christmas: The Great Ascent</h1><div class="sub">A steam-powered launch apparatus · Prototype 0.1</div></div>
+    <div class="chip">ONE BUTTON. ONE VERY LARGE JOURNEY.</div>
+  </header>
+  <div class="stage">
+    <canvas id="game" width="960" height="540" aria-label="Playable launcher timing game"></canvas>
+    <div class="hud">
+      <div class="panel"><div class="eyebrow">Altitude</div><div class="value" id="altitude">0 m</div></div>
+      <div class="panel meter">
+        <div class="eyebrow">Pneumatic pressure</div>
+        <div class="value" id="pressure">50%</div>
+        <div class="track"><div class="fill" id="pressureFill"></div></div>
+        <small id="phase">Building pressure</small>
+      </div>
+    </div>
+  </div>
+  <div class="bottom">
+    <div class="hint" id="hint">Watch the gauge. Press <b>SPACE</b> or tap <b>LAUNCH</b> at maximum pressure.</div>
+    <button id="launch">LAUNCH</button>
+    <button id="reset" style="background:#263b4b;border-color:#536b7d">RESET RUN</button>
+  </div>
+  <div class="instructions">
+    <div><b>01 · The engine</b>A steam wheel drives a crank and reciprocating arm at a fixed speed.</div>
+    <div><b>02 · The accumulator</b>The upward stroke compresses the pneumatic chamber. Pressure peaks at the top of the cycle.</div>
+    <div><b>03 · The release</b>Launch as close to 100% as possible. Your timing determines Jonathan's initial velocity.</div>
+  </div>
+</div>
+<script>
+(() => {
+ const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+ const W=960,H=540, groundY=438, TAU=Math.PI*2;
+ const $=id=>document.getElementById(id);
+ let phase=0, last=performance.now(), mode='ready', santa={x:480,y:350,vy:0,vx:0,rotation:0}, peakAlt=0, launchQuality=0, elapsed=0;
+ const cycleSeconds=3.8, snow=Array.from({length:90},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*2+0.5,s:20+Math.random()*45}));
+ function pressure(){ return (Math.sin(phase-Math.PI/2)+1)/2; } // peak at phase = pi
+ function reset(){ mode='ready'; phase=0; santa={x:480,y:350,vy:0,vx:0,rotation:0}; peakAlt=0; launchQuality=0; elapsed=0; $('hint').innerHTML='Watch the gauge. Press <b>SPACE</b> or tap <b>LAUNCH</b> at maximum pressure.'; $('launch').textContent='LAUNCH'; }
+ function launch(){
+   if(mode==='flight') return;
+   const p=pressure();
+   launchQuality=Math.max(0,1-Math.abs(1-p)/0.16);
+   const power=0.55+0.45*p;
+   santa={x:480,y:groundY-68,vy:-(690+520*power),vx:0,rotation:0};
+   mode='flight'; elapsed=0; peakAlt=0;
+   const grade=launchQuality>.88?'PERFECT':launchQuality>.55?'EXCELLENT':p>.65?'GOOD':'EARLY';
+   $('hint').textContent=grade+' launch · '+Math.round(p*100)+'% pressure. Watch Jonathan climb!';
+   $('launch').textContent='IN FLIGHT';
+ }
+ function rounded(x,y,w,h,r,fill,stroke){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}}
+ function drawCloud(x,y,s,a=1){ctx.save();ctx.globalAlpha=a;ctx.fillStyle='#e7edf0';ctx.beginPath();ctx.ellipse(x,y,s*1.1,s*.35,0,0,TAU);ctx.ellipse(x-s*.45,y+2,s*.55,s*.3,0,0,TAU);ctx.ellipse(x+s*.35,y-5,s*.58,s*.42,0,0,TAU);ctx.fill();ctx.restore();}
+ function drawSanta(x,y,scale=1,rot=0){
+   ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.scale(scale,scale);
+   // Crocs
+   rounded(-24,43,21,9,4,'#f2f1e8','#c6c6bd'); rounded(5,43,21,9,4,'#f2f1e8','#c6c6bd');
+   // legs
+   rounded(-19,22,12,25,5,'#263b4c'); rounded(8,22,12,25,5,'#263b4c');
+   // body and short sleeves
+   rounded(-22,-18,44,47,10,'#b83e43','#f2d5cb'); rounded(-34,-12,13,22,5,'#bd4548'); rounded(21,-12,13,22,5,'#bd4548');
+   rounded(-22,3,44,7,2,'#eee9df'); rounded(-4,-18,8,47,2,'#eee9df');
+   // head, beard
+   ctx.fillStyle='#e9b995';ctx.beginPath();ctx.arc(0,-31,17,0,TAU);ctx.fill();
+   ctx.fillStyle='#f4f0e7';ctx.beginPath();ctx.moveTo(-16,-28);ctx.quadraticCurveTo(-20,-8,0,-6);ctx.quadraticCurveTo(20,-8,16,-28);ctx.quadraticCurveTo(0,-16,-16,-28);ctx.fill();
+   ctx.fillStyle='#eee9df';ctx.beginPath();ctx.arc(0,-43,18,Math.PI,TAU);ctx.lineTo(15,-49);ctx.quadraticCurveTo(7,-66,-8,-60);ctx.lineTo(-16,-48);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#c64247';ctx.beginPath();ctx.moveTo(-17,-44);ctx.quadraticCurveTo(-12,-66,8,-61);ctx.lineTo(16,-47);ctx.closePath();ctx.fill();
+   ctx.fillStyle='#f4f0e7';ctx.beginPath();ctx.arc(0,-60,5,0,TAU);ctx.fill();
+   ctx.fillStyle='#342c2b';ctx.beginPath();ctx.arc(-6,-34,1.5,0,TAU);ctx.arc(6,-34,1.5,0,TAU);ctx.fill();
+   ctx.restore();
+ }
+ function drawLauncher(t){
+   // snow-covered workshop and skyline
+   ctx.fillStyle='#172c3c';ctx.fillRect(0,0,W,H);
+   for(let i=0;i<8;i++){let x=i*145-20;ctx.fillStyle=i%2?'#20394a':'#1c3445';ctx.fillRect(x,300-(i%3)*25,100,170);ctx.fillStyle='#e7e5d9';ctx.fillRect(x-4,296-(i%3)*25,108,5);for(let j=0;j<3;j++){ctx.fillStyle='#e9c779';ctx.fillRect(x+17+j*25,320-(i%3)*25,8,13);}}
+   // distant hills
+   ctx.fillStyle='#29485a';ctx.beginPath();ctx.moveTo(0,395);ctx.quadraticCurveTo(230,320,430,395);ctx.quadraticCurveTo(690,320,960,390);ctx.lineTo(960,540);ctx.lineTo(0,540);ctx.fill();
+   // ground
+   ctx.fillStyle='#e8edf0';ctx.fillRect(0,groundY,W,H-groundY);
+   ctx.fillStyle='#cbd7dc';ctx.fillRect(0,groundY, W,5);
+   // snowflakes
+   snow.forEach(f=>{ctx.globalAlpha=.35;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,TAU);ctx.fill();ctx.globalAlpha=1;});
+   // launcher base
+   rounded(315,380,330,63,12,'#405767','#8ca0aa');
+   rounded(355,399,250,27,6,'#263c4b','#718793');
+   // steam boiler
+   rounded(265,345,90,64,15,'#596f7b','#b2c0c5');
+   ctx.fillStyle='#c8d2d3';ctx.beginPath();ctx.arc(310,377,24,0,TAU);ctx.fill();
+   ctx.fillStyle='#435864';ctx.beginPath();ctx.arc(310,377,18,0,TAU);ctx.fill();
+   // flywheel
+   const wx=393,wy=368,wr=46, ang=t*TAU/cycleSeconds;
+   ctx.strokeStyle='#9eafb5';ctx.lineWidth=9;ctx.beginPath();ctx.arc(wx,wy,wr,0,TAU);ctx.stroke();
+   ctx.strokeStyle='#526c7a';ctx.lineWidth=4;ctx.beginPath();ctx.arc(wx,wy,wr-8,0,TAU);ctx.stroke();
+   ctx.save();ctx.translate(wx,wy);ctx.rotate(ang);ctx.strokeStyle='#d3dadd';ctx.lineWidth=6;
+   for(let i=0;i<4;i++){ctx.rotate(Math.PI/2);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,wr-5);ctx.stroke();}
+   ctx.fillStyle='#d2dcdd';ctx.beginPath();ctx.arc(0,0,9,0,TAU);ctx.fill();ctx.restore();
+   // crank + connecting rod
+   const crankX=wx+Math.cos(ang)*31, crankY=wy+Math.sin(ang)*31;
+   const armX=490, armY=350+Math.sin(ang)*45;
+   ctx.strokeStyle='#c3ced1';ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(crankX,crankY);ctx.lineTo(armX,armY);ctx.stroke();
+   ctx.fillStyle='#718895';ctx.beginPath();ctx.arc(crankX,crankY,8,0,TAU);ctx.fill();
+   // vertical arm and pneumatic cylinder
+   ctx.strokeStyle='#d4dcdd';ctx.lineWidth=13;ctx.beginPath();ctx.moveTo(490,411);ctx.lineTo(armX,armY);ctx.stroke();
+   rounded(520,305,53,112,10,'#657d89','#c0cbcf');
+   const p=pressure();
+   rounded(532,318+(1-p)*48,29,53,5,'#a8c1c8','#e0e7e7');
+   ctx.strokeStyle='#dce5e6';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(546,305);ctx.lineTo(546,318+(1-p)*48);ctx.stroke();
+   // launch rail / platform
+   rounded(460,318,64,11,4,'#9babb0','#e3e7e5');
+   rounded(477,325,31,54,5,'#8d9fa7','#d6dfe0');
+   // pressure gauge
+   ctx.fillStyle='#d9e2e1';ctx.beginPath();ctx.arc(690,355,36,0,TAU);ctx.fill();ctx.strokeStyle='#526875';ctx.lineWidth=5;ctx.stroke();
+   ctx.fillStyle='#253b4a';ctx.beginPath();ctx.arc(690,355,29,0,TAU);ctx.fill();
+   ctx.strokeStyle='#e8e7dc';ctx.lineWidth=2;
+   for(let i=0;i<=10;i++){let a=Math.PI*.75+i*Math.PI*1.5/10;ctx.beginPath();ctx.moveTo(690+Math.cos(a)*21,355+Math.sin(a)*21);ctx.lineTo(690+Math.cos(a)*26,355+Math.sin(a)*26);ctx.stroke();}
+   let ga=Math.PI*.75+p*Math.PI*1.5;ctx.strokeStyle='#e6b76b';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(690,355);ctx.lineTo(690+Math.cos(ga)*22,355+Math.sin(ga)*22);ctx.stroke();
+   ctx.fillStyle='#e8e7dc';ctx.font='10px system-ui';ctx.textAlign='center';ctx.fillText('PRESSURE',690,402);
+   // pipework and chimney steam
+   ctx.strokeStyle='#91a5ad';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(355,375);ctx.lineTo(370,375);ctx.lineTo(370,330);ctx.lineTo(520,330);ctx.stroke();
+   ctx.fillStyle='#aab9bd';ctx.font='12px system-ui';ctx.textAlign='left';ctx.fillText('STEAM DRIVE',255,330);
+   for(let i=0;i<3;i++){let s=(t*.5+i*.33)%1;ctx.globalAlpha=(1-s)*.35;ctx.fillStyle='#eaf0ef';ctx.beginPath();ctx.arc(290-i*12,320-s*35,8+s*10,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+   // label
+   ctx.fillStyle='#f0eee4';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('CHRISTMAS ASCENT APPARATUS · No. 01',480,470);
+ }
+ function drawSky(){
+   const offset=mode==='flight'?Math.max(0,(groundY-santa.y)*.5):0;
+   // stars/clouds at higher altitude
+   for(let i=0;i<18;i++){let x=(i*173+40)%W,y=((i*97+offset*.7)%H);ctx.fillStyle='#f2f6f7';ctx.globalAlpha=.5;ctx.beginPath();ctx.arc(x,y,1.5,0,TAU);ctx.fill();ctx.globalAlpha=1;}
+   if(mode==='flight'){for(let i=0;i<4;i++){let y=((i*170+offset*.35)%H);drawCloud((i*271+100)%W,y,34,.5);}}
+ }
+ function draw(){
+   const t=phase*cycleSeconds/TAU;
+   ctx.fillStyle='#172c3c';ctx.fillRect(0,0,W,H);
+   const cameraY=mode==='flight'||mode==='landed' ? Math.max(0,groundY-220-santa.y) : 0;
+   ctx.save();ctx.translate(0,cameraY);
+   drawLauncher(t);
+   if(mode==='ready'){drawSanta(480,350,1,0);}
+   else {drawSanta(santa.x,santa.y,1,santa.rotation);}
+   ctx.restore();
+   drawSky();
+   if(mode==='flight') {
+     // Subtle vertical streaks reinforce the climb without obscuring Jonathan.
+     ctx.strokeStyle='#dce9ef';ctx.globalAlpha=.22;ctx.lineWidth=2;
+     for(let i=0;i<12;i++){let x=(i*89+30)%W;let y=(i*61+elapsed*180)%H;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+30+(elapsed%1)*20);ctx.stroke();}
+     ctx.globalAlpha=1;
+   }
+   if(mode==='landed'){
+     rounded(350,180,260,100,14,'#101923e8','#718694');
+     ctx.fillStyle='#f4f1e8';ctx.textAlign='center';ctx.font='bold 24px system-ui';ctx.fillText('ASCENT COMPLETE',480,220);
+     ctx.font='16px system-ui';ctx.fillText('Maximum altitude: '+Math.round(peakAlt)+' m',480,250);
+   }
+ }
+ function update(dt){
+   phase=(phase+dt*TAU/cycleSeconds)%TAU;
+   const p=pressure();
+   $('pressure').textContent=Math.round(p*100)+'%';$('pressureFill').style.width=(p*100)+'%';
+   $('phase').textContent=p>.94?'PEAK PRESSURE':p>.55?'Building pressure':'Releasing pressure';
+   if(mode==='flight'){
+     elapsed+=dt;
+     santa.vy+=410*dt;santa.y+=santa.vy*dt;santa.x+=santa.vx*dt;santa.rotation=Math.sin(elapsed*3)*.035;
+     const alt=Math.max(0,(groundY-68-santa.y)*1.8);
+     peakAlt=Math.max(peakAlt,alt);$('altitude').textContent=Math.round(alt)+' m';
+     if(santa.y>groundY-68 && santa.vy>0){santa.y=groundY-68;mode='landed';$('launch').textContent='FLIGHT ENDED';$('hint').textContent='Run complete. Reset and try to catch the pressure peak.';}
+   }
+ }
+ function frame(now){let dt=Math.min(.04,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame);}
+ $('launch').addEventListener('click',launch);$('reset').addEventListener('click',reset);
+ window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();launch();} if(e.code==='KeyR')reset();});
+ canvas.addEventListener('pointerdown',()=>{if(mode!=='flight')launch();});
+ requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
