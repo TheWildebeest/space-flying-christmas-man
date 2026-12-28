@@ -9,6 +9,9 @@ Single-file HTML5 canvas game about Jonathan Christmas riding a rocket through a
 ./serve.sh 8080     # custom port
 ```
 
+For a slow-motion pass over animation frames, append `?slow=10` (or another
+factor) to the URL, e.g. `http://localhost:9627/?slow=10`.
+
 `file://` is not supported (the game fetches audio and sprite assets over HTTP). Any static server works, and that mirrors what GitHub Pages serves.
 
 ## Screens
@@ -44,7 +47,7 @@ The game is a sequence of four views:
 | ◀ ▶ / A D | Walk (scrolls the world) | Steer / tilt |
 | Space | Jump | Launch, then hold to thrust |
 | ↓ | — | Settle down |
-| Esc | — | Pause / resume (window blur also pauses) |
+| Esc | — | Pause / resume |
 
 ## HUD
 
@@ -59,6 +62,9 @@ Night sky, heavy rain, storm clouds and lightning. Intensity rises with altitude
 - Intro theme while the menu and tutorial screens are up (starts when Continue is clicked, which satisfies browser autoplay rules); it fades out when the game starts.
 - Launch theme loops through Web Audio while the power meter is active; it stops on launch.
 - Flight theme starts at 57.975 s on launch, loops from the beginning, and stops at the top of the arc.
+- Walking loops: `sfx/walking-loop-snow.mp3` outside the shop (including the tutorial) and `sfx/walking-loop-wood.mp3` inside the shop; they play only while Jonathan is walking and never carry between the snow and shop scenes.
+- Gameplay ambience (`music/gameplay-ambience.mp3`) loops in the hub, on the launcher before mounting, and in the sleigh area; it pauses on the launchpad, in the shop, and during flight, restarting from the beginning when gameplay resumes.
+- Scene music fades out over the 380 ms transition and fades in on the new scene, matching the screen fade.
 
 ## Code structure
 
@@ -81,7 +87,7 @@ One IIFE in `index.html`:
 
 ## Assets
 
-- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-main.webp`)
+- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump-2.png`, `jc-idle.png`, `jc-main.webp`)
 - `music/` — intro, launch and flight themes
 - `fonts/molle.woff2` — display font for the game title
 - `dialogue.json` — shop-owner dialogue (`welcome` on the first visit, `ambient` picked at random afterwards)
@@ -112,16 +118,17 @@ One IIFE in `index.html`:
 
 ## Bugs
 
+### Outstanding
 | Title | Description | Fixed |
 |---|---|---|
-| Gameplay music continuity | When transitioning between the launcher and the main gameplay view, or the shop and the main gameplay view, the music should pick up where it left off instead of restarting from the beginning | ❌ |
-| Floating assets | In gameplay, the shop, character, and launcher all appear floating above the ground | ❌ |
-| Snowfall changes direction with character | When moving left or right, the snow moves in the same direction instead of falling vertically. | ❌ |
-| Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ❌ |
-| Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ❌ |
-| Jonathan appears in front of the flywheel | When walking on the launcher, Jonathan should be behind the machinery | ❌ |
-| Right stairs not flush with left canvas border | In the sleigh scene the stairs need to be moved left so they are at the edge of the canvas| ❌ |
-| Upgrades shelves too low | Move the shelves up so the Jonathan does not cover them when he walks past | ❌ |
+| Upgrades shelves too low | Move the shelves up so the Jonathan does not cover them when he walks past | ✅ |
+| Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ✅ |
+| Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ✅ |
+| Gameplay music continuity | When transitioning between the launcher and the main gameplay view, or the shop and the main gameplay view, the music should pick up where it left off instead of restarting from the beginning | ✅ |
+| Floating assets | In gameplay, the shop, character, and launcher all appear floating above the ground | ✅ |
+| Snowfall changes direction with character | When moving left or right, the snow moves in the same direction instead of falling vertically. | ✅ |
+| Jonathan appears in front of the flywheel | When walking on the launcher, Jonathan should be behind the machinery | ✅ |
+| Right stairs not flush with left canvas border | In the sleigh scene the stairs need to be moved left so they are at the edge of the canvas| ✅ |
 <!-- |---|---|---| -->
 
 ## TODO - misc
@@ -238,7 +245,7 @@ One IIFE in `index.html`:
   - audio: pause suspends audio and resume restores it
   - input: Enter key repeat does not double-toggle interactions
   - input: Escape toggles pause and resumes
-  - input: window blur pauses and clears held keys
+  - input: window blur clears held keys without pausing
   - input: held directions do not leak between scenes
   - render: every scene draws without throwing
   - render: sprites are loaded before use
