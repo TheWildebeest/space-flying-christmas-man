@@ -126,6 +126,11 @@
   #dialogue-speaker { font-weight:800; color:#ffd166; font-size:13px; margin-bottom:4px;
     letter-spacing:.04em; text-transform:uppercase; }
   #dialogue-text { font-size:15px; line-height:1.45; white-space:pre-line; min-height:2.9em; }
+  #dialogue-choices { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  #dialogue-choices.hidden { display:none; }
+  #dialogue-choices button { background:#344b70; color:#fff; font:700 13px system-ui, sans-serif;
+    padding:9px 14px; border-radius:8px; cursor:pointer; }
+  #dialogue-choices button:first-child { background:#ffd166; color:#253047; }
   #dialogue-hint { text-align:right; color:#8fa6c8; font-size:11px; margin-top:6px; }
   #interact-console { position:absolute; left:50%; bottom:14px; transform:translateX(-50%); z-index:6;
     padding:8px 16px; border-radius:8px; background:#0a120ee6; border:1px solid #2f6b4d;
@@ -388,6 +393,7 @@
     <div id="dialogue-box" class="hidden">
       <div id="dialogue-speaker"></div>
       <div id="dialogue-text"></div>
+      <div id="dialogue-choices" class="hidden"></div>
       <div id="dialogue-hint">Space ▸</div>
     </div>
     <div id="interact-console" class="hidden"></div>
@@ -461,6 +467,14 @@
     const n = Number(raw);
     return raw != null && Number.isFinite(n) && n > 0 ? Math.min(60, Math.max(1, n)) : 1;
   })();
+  // A short super-slow beat as Jonathan leaves the launchpad.
+  const LAUNCH_SLOWMO_SECONDS = 1.5;
+  const LAUNCH_SLOWMO_FACTOR = 10;
+  let launchSlowMoUntil = 0;
+  const launchSlowMoActive = () => performance.now() < launchSlowMoUntil;
+  const LANDING_IMPACT_FRAMES = 120; // ~2 seconds before the debrief
+  const LANDING_SINK_FRAMES = 22; // frames to reach full tunnel depth
+  const LANDING_MAX_DEPTH = 56; // px
   // Altitude scale: the character is ~78 px tall on the canvas, assumed to be 1.8 m.
   const SANTA_HEIGHT_PX = 78, SANTA_HEIGHT_M = 1.8;
   const METRES_PER_PX = SANTA_HEIGHT_M / SANTA_HEIGHT_PX;
@@ -469,7 +483,8 @@
   // Pixels per frame to km/h (60 frames/s, 3.6 m/s -> km/h).
   const SPEED_KMH_PER_PX_PER_FRAME = 60 * METRES_PER_PX * 3.6;
   let santa, active = false, gameStarted = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, flightApexed = false, burnUp = false, burnUpTimer = 0, tilt = 0, vx = 0;
-  let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [], crocParticles = [], crocEmitAcc = 0;
+  let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [], crocParticles = [], crocEmitAcc = 0, flightAnimClock = 0;
+  let landingImpact = null, landingSnow = [];
   // ---- Levels, scenes and the hub character ----
   const LEVELS = [
     { id:'snow',  name:'Snow',  storm:false },
@@ -485,6 +500,28 @@
   const SHOP_EXIT_X = 100; // right edge of the interior door
   const SHOP_COUNTER_LEFT = 488, SHOP_COUNTER_RIGHT = 684; // shopkeeper's counter top edges
   const SHOP_OWNER_X = 588; // shopkeeper and hanging sign centre
+  // Each upgrade is a straight trade for paper items instead of cash.
+  const UPGRADE_TRADES = {
+    grass: { type: 'paper-kite', count: 5 },
+    clover: { type: 'paper-hymn', count: 5 },
+    worm: { type: 'paper-plane', count: 5 },
+    mouse: { type: 'paper-card', count: 5 },
+    birdcage: { type: 'paper-plane', count: 10 },
+    'feed-birds': { type: 'paper-hymn', count: 5 },
+    partridge: { type: 'paper-kite', count: 15 },
+    'bird-brain': { type: 'paper-card', count: 20 }
+  };
+  const PAPER_PLURALS = {
+    'paper-card': 'Christmas cards', 'paper-hymn': 'hymn sheets',
+    'paper-plane': 'paper planes', 'paper-kite': 'paper kites'
+  };
+  const NUMBER_WORDS = { 5: 'five', 10: 'ten', 15: 'fifteen', 20: 'twenty' };
+  const TRADE_ASKS = {
+    'paper-card': n => `I haven't sent any Christmas cards yet, I need about ${n}, do you think you could get some for me?`,
+    'paper-hymn': n => `The carol service is short of hymn sheets, I need about ${n}, do you think you could get some for me?`,
+    'paper-plane': n => `The children are folding paper planes, I need about ${n}, do you think you could get some for me?`,
+    'paper-kite': n => `The village kite display needs paper kites, I need about ${n}, do you think you could get some for me?`
+  };
   // Shared launcher layout in the 960x540 grid. Both the focus view and the
   // hub draw this same assembly, just at different scales.
   const GRID = { ground: 438, walkY: 330, walkL: 150, walkR: 560, gapL: 440, gapR: 500,
@@ -568,7 +605,9 @@
   let powerLevel = 0;
   let flightBoost = 0;
   let maxBoostUntil = 0;
+  let furnaceBoostUntil = 0, furnaceBoostPopupPct = 0;
   const MAX_BOOST_POPUP_SECONDS = 2; // how long "MAX BOOST!" dances
+  const MAX_FURNACE_BOOST = 100; // paper can add at most +100% launch boost
   const GIANT_SATELLITE_ALTITUDE_M = 1000000;
   const GIANT_SATELLITE_SECONDS = 10;
   const GIANT_SATELLITE_SIZE = 280;
@@ -760,7 +799,7 @@
   function reset(startY = GROUND-32, startX = W/2) {
     satelliteStaminaBonus = 0;
     santa = {x:startX, y:startY, vy:0, vx:0, fuel: staminaMax()};
-    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; crocParticles=[]; crocEmitAcc=0; tilt=0; flightApexed=false; burnUp=false; burnUpTimer=0;
+    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; crocParticles=[]; crocEmitAcc=0; flightAnimClock=0; landingImpact=null; landingSnow=[]; tilt=0; flightApexed=false; burnUp=false; burnUpTimer=0;
     updateHud();
   }
   function powerColor(p) {
@@ -792,9 +831,9 @@
     $('speed').textContent = `SPEED ${dirArrow} ${Math.round(speedKmh)} km/h`;
     $('fuel-value').textContent = Math.round(santa.fuel);
     $('fuel-value').style.color = powerColor(1 - santa.fuel / 100); // green full, red empty
-    // One launch-boost readout: live power (plus furnace offset) while mounted,
-    // captured boost in flight.
-    const pct = Math.max(0, Math.round(flying ? flightBoost : powerLevel + furnaceBoost));
+    // One launch-boost readout: the live 0-100 pressure while mounted (extra
+    // furnace boost is applied in the background), captured boost in flight.
+    const pct = Math.max(0, Math.min(100, Math.round(flying ? flightBoost : powerLevel)));
     $('boost-value').textContent = String(pct);
     $('boost-value').style.color = powerColor(pct / 100);
   }
@@ -804,11 +843,15 @@
     ctx.arc(19,0,13,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
   const flightSprite = new Image();
-  flightSprite.src = 'sprites/jc-fly.png';
+  flightSprite.src = 'sprites/jc-fly-2.png';
   const fallSprite = new Image();
-  fallSprite.src = 'sprites/jc-fall.png';
+  fallSprite.src = 'sprites/jc-fall-2.png';
   const FLY_SHEET = { cols: 4, rows: 4, frames: 16, ms: 60 };
   const FLY_CELL_HEIGHT = 83; // preserves the old flight sprite's visible height (~74px)
+  function flightSheetFrame() {
+    // flightAnimClock advances with scaled dt, so launch slow-motion also slows the sheet.
+    return Math.floor(flightAnimClock / (FLY_SHEET.ms * 60 / 1000)) % FLY_SHEET.frames;
+  }
   // Fiery meteor-style aura and trail while Jonathan is burning up.
   function drawSantaBurn() {
     if (!burnUp) return;
@@ -839,14 +882,30 @@
     // upwards behind a descent.
     ctx.restore();
   }
-  // Croc vapour: soft puffs and short motion blurs peeling off his white shoes
-  // in flight, trailing opposite to his motion.
-  function santaCrocPoints() {
+  // Bobble centre in each 512x512 cell of sprites/jc-fall.png (4x4 sheet).
+  const FALL_BOBBLE_POINTS = [
+    { x: 187.6, y: 45.7 }, { x: 184.6, y: 44.3 }, { x: 176.9, y: 44.3 }, { x: 171.3, y: 47.4 },
+    { x: 172.9, y: 50.9 }, { x: 176.9, y: 54.1 }, { x: 177.6, y: 54.4 }, { x: 179.4, y: 51.5 },
+    { x: 187.6, y: 45.7 }, { x: 195.8, y: 40.7 }, { x: 198.2, y: 37.7 }, { x: 198.9, y: 38.3 },
+    { x: 202.5, y: 41.5 }, { x: 203.4, y: 45.6 }, { x: 197.7, y: 47.6 }, { x: 190.5, y: 47.7 }
+  ];
+  // White vapour: soft puffs and short motion blurs peeling off his white shoes
+  // in flight, or off the bobble on his hat while falling.
+  function santaParticlePoints() {
     const cos = Math.cos(tilt), sin = Math.sin(tilt);
-    return [[-10, 28], [7, 28]].map(([dx, dy]) => ({
+    const toScreen = (dx, dy) => ({
       x: santa.x + dx * cos - dy * sin,
       y: santa.y + cameraY + dx * sin + dy * cos
-    }));
+    });
+    if (flightApexed) {
+      const f = flightSheetFrame();
+      const bob = FALL_BOBBLE_POINTS[f];
+      const fw = fallSprite.naturalWidth / FLY_SHEET.cols || 512;
+      const fh = fallSprite.naturalHeight / FLY_SHEET.rows || 512;
+      const h = FLY_CELL_HEIGHT, w = h * fw / fh;
+      return [toScreen(-w / 2 + bob.x * w / fw, 30 - h + bob.y * h / fh)];
+    }
+    return [[-10, 28], [7, 28]].map(([dx, dy]) => toScreen(dx, dy));
   }
   function updateCrocParticles(dt) {
     for (let i = crocParticles.length - 1; i >= 0; i--) {
@@ -860,11 +919,12 @@
     }
     if (!active || endingSequence) return;
     const speed = Math.hypot(santa.vx, santa.vy);
-    crocEmitAcc += dt * (0.35 + Math.min(0.85, speed * 0.06));
-    const feet = santaCrocPoints();
+    const boosting = burning && santa.fuel > 0;
+    crocEmitAcc += dt * (0.35 + Math.min(0.85, speed * 0.06)) * (boosting ? 2.6 : 1);
+    const points = santaParticlePoints();
     while (crocEmitAcc >= 1) {
       crocEmitAcc -= 1;
-      const foot = feet[Math.random() < 0.5 ? 0 : 1];
+      const foot = points[Math.floor(Math.random() * points.length)];
       const r = 2.0 + Math.random() * 2.2;
       const life = 16 + Math.random() * 12;
       crocParticles.push({
@@ -907,6 +967,75 @@
     }
     ctx.restore();
   }
+  function landingSink() {
+    if (!landingImpact) return 0;
+    const u = Math.min(1, landingImpact.elapsed / LANDING_SINK_FRAMES);
+    return landingImpact.depth * (1 - Math.pow(1 - u, 3));
+  }
+  function startLandingImpact(speed) {
+    const sp = Math.max(0, speed);
+    const depth = Math.min(LANDING_MAX_DEPTH, 6 + sp * 0.5);
+    const count = Math.min(64, Math.round(14 + sp * 0.55));
+    const maxUp = 5 + Math.min(10, sp * 0.12);
+    const spread = 2 + Math.min(8, sp * 0.08);
+    // The wind and any music stop for the impact.
+    stopWind(true);
+    stopTrack(flightTrack);
+    stopTrack(launchTrack);
+    landingImpact = { elapsed: 0, depth, speed: sp };
+    landingSnow = [];
+    for (let i = 0; i < count; i++) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      landingSnow.push({
+        x: santa.x + (Math.random() - 0.5) * 16,
+        y: GROUND - 2 + Math.random() * 2,
+        vx: side * (0.5 + Math.random() * spread) + (Math.random() - 0.5),
+        vy: -(2 + Math.random() * maxUp),
+        r: 1.4 + Math.random() * 2.6,
+        life: 55 + Math.random() * 45,
+        color: Math.random() < 0.5 ? '#ffffff' : '#eaf4ff'
+      });
+    }
+    santa.vy = 0;
+    active = false;
+    burning = false; left = false; right = false; down = false;
+  }
+  function updateLandingImpact(dt) {
+    updateCrocParticles(dt);
+    for (const p of particles) { p.life -= dt; p.y += 1.3 * dt; }
+    particles = particles.filter(p => p.life > 0);
+    for (let i = landingSnow.length - 1; i >= 0; i--) {
+      const p = landingSnow[i];
+      p.vy += 0.22 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.pow(0.985, dt);
+      p.life -= dt;
+      if (p.life <= 0 || p.y > GROUND + 24) landingSnow.splice(i, 1);
+    }
+    landingImpact.elapsed += dt;
+    if (landingImpact.elapsed >= LANDING_IMPACT_FRAMES) {
+      landingImpact = null;
+      landingSnow = [];
+      finish();
+    }
+  }
+  function drawLandingSnow() {
+    if (!landingSnow.length) return;
+    ctx.save();
+    for (const p of landingSnow) {
+      ctx.globalAlpha = Math.min(1, p.life / 18);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawLandingMound() {
+    if (!landingImpact) return;
+    const punch = Math.min(1, landingImpact.elapsed / 12);
+    drawSnowCap(santa.x - 27, GROUND + 2, 27, 4 + punch * 2);
+    drawSnowCap(santa.x, GROUND + 2, 27, 4 + punch * 2);
+  }
   function drawSanta(x,y) {
     const sprite = flightApexed ? fallSprite : flightSprite;
     if(!sprite.complete || !sprite.naturalWidth) return;
@@ -914,7 +1043,7 @@
     // Play the 4x4 flight/fall sheet, with his feet near the anchor.
     const fw = sprite.naturalWidth / FLY_SHEET.cols;
     const fh = sprite.naturalHeight / FLY_SHEET.rows;
-    const f = Math.floor(performance.now() / (FLY_SHEET.ms * SLOW_FACTOR)) % FLY_SHEET.frames;
+    const f = flightSheetFrame();
     const sx = (f % FLY_SHEET.cols) * fw;
     const sy = Math.floor(f / FLY_SHEET.cols) * fh;
     const h = FLY_CELL_HEIGHT;
@@ -1213,6 +1342,11 @@
   function toast(text, color, x = santa.x, y = santa.y + cameraY - 60) {
     toasts.push({ text, color, life: 1.1, x, y });
   }
+  function spawnCollectibleBurst(x, y, color) {
+    for (let n = 0; n < 8; n++) particles.push({
+      x, y, radius: 1.5 + Math.random() * 2, life: 14 + Math.random() * 8, color
+    });
+  }
   function currentAltitudeMetres() {
     return Math.max(0, GROUND - 32 - santa.y) * METRES_PER_PX;
   }
@@ -1347,9 +1481,7 @@
           : it.type === ROCKET_TYPE ? '#ff9b32'
           : it.type === SATELLITE_TYPE ? '#c8a2ff'
           : BIRD_TYPES.includes(it.type) ? '#7be0a3' : '#f2e6c8';
-        for (let n = 0; n < 8; n++) particles.push({
-          x: sx, y: sy, radius: 1.5 + Math.random() * 2, life: 14 + Math.random() * 8, color
-        });
+        spawnCollectibleBurst(sx, sy, color);
         collectibles.splice(i, 1);
         continue;
       }
@@ -2042,6 +2174,59 @@
     ctx.restore();
   }
 
+  function drawFurnaceBoost() {
+    const now = performance.now();
+    if (now >= furnaceBoostUntil) return;
+    if (scene !== 'flight') return;
+    const x = santa.x;
+    const y = santa.y + cameraY + (now < maxBoostUntil ? 88 : 56);
+    const t = now / 1000;
+    const remaining = (furnaceBoostUntil - now) / 1000;
+    const alpha = Math.min(1, remaining / 0.35);
+    const label = `+ ${furnaceBoostPopupPct}% furnace boost`;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const glow = ctx.createRadialGradient(x, y, 4, x, y, 82);
+    glow.addColorStop(0, 'rgba(255, 140, 40, 0.36)');
+    glow.addColorStop(1, 'rgba(255, 140, 40, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(x, y, 82, 0, Math.PI * 2); ctx.fill();
+    const embers = [
+      [-78, 8, '#ffd166'], [-56, -18, '#ff8c28'], [-28, 20, '#e03131'],
+      [30, -20, '#ffd166'], [58, 14, '#ff8c28'], [80, -8, '#e03131']
+    ];
+    for (let i = 0; i < embers.length; i++) {
+      const [dx, dy, color] = embers[i];
+      const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(t * (4 + i * 0.3) + i * 1.4));
+      ctx.globalAlpha = alpha * twinkle;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x + dx, y + dy - Math.sin(t * 2 + i) * 4, 1.5 + twinkle * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = alpha;
+    ctx.font = '900 18px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(18, 12, 7, 0.85)';
+    ctx.strokeText(label, x, y);
+    const grad = ctx.createLinearGradient(x - 82, y - 12, x + 82, y + 12);
+    grad.addColorStop(0, '#ff4d4d');
+    grad.addColorStop(0.5, '#ffd166');
+    grad.addColorStop(1, '#ff8c28');
+    ctx.shadowColor = 'rgba(255, 140, 40, 0.9)';
+    ctx.shadowBlur = 8 + 3 * Math.sin(t * 6);
+    ctx.fillStyle = grad;
+    ctx.fillText(label, x, y);
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.strokeText(label, x, y);
+    ctx.restore();
+  }
+
   function updateGiantSatellite(dt) {
     if (!endingSatellite) {
       if (currentAltitudeMetres() >= GIANT_SATELLITE_ALTITUDE_M) endingSatellite = { t: 0 };
@@ -2233,7 +2418,16 @@
     drawSatellites();
     drawSantaBurn();
     drawCrocParticles();
-    drawSanta(santa.x,santa.y+cameraY);
+    if (landingImpact) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, W, GROUND + 2); ctx.clip();
+      drawSanta(santa.x, santa.y + cameraY + landingSink());
+      ctx.restore();
+      drawLandingMound();
+    } else {
+      drawSanta(santa.x,santa.y+cameraY);
+    }
+    drawLandingSnow();
     drawGiantSatellite();
     drawToasts();
     drawMeteorites();
@@ -2248,6 +2442,7 @@
     else if (scene === 'wild') drawWild();
     else drawFlight();
     drawMaxBoost();
+    drawFurnaceBoost();
     drawInteractionPrompt();
   }
   // Console-style prompt for whatever is currently interactable.
@@ -2257,11 +2452,13 @@
     if (scene === 'shop') {
       if (shopRoom === 0) {
         if (player.x <= SHOP_EXIT_X) return shopExitBlocked ? '' : '⏎ to exit shop';
-        if (atShopCounter() && (paperBank.length > 0 || !shopChatThisVisit)) return '⏎ to talk to shopkeeper';
+        if (atShopCounter() && !shopChatThisVisit) return '⏎ to talk to shopkeeper';
         return '';
       }
       return '';
     }
+    if (scene === 'launcher' && !aiming && aboveFurnace() && paperBank.length > 0)
+      return '⏎ to throw fuel on the fire';
     if (scene === 'launcher' && !aiming && touchingLaunchpad()) return '⏎ to mount the launcher';
     return '';
   }
@@ -2965,32 +3162,81 @@
       y: (FURNACE.y + FURNACE.h - 18) * k + offsetY
     };
   }
+  function aboveFurnace() {
+    if (scene !== 'launcher' || aiming || active) return false;
+    const { k, offsetX } = launcherTransform();
+    const gx = (player.x - offsetX) / k;
+    return gx >= FURNACE.x - 4 && gx <= FURNACE.x + FURNACE.w + 4;
+  }
+  const FURNACE_ITEM_SIZE = 54; // enlarged so the item reads clearly
+  function throwFuelInFurnace() {
+    if (!aboveFurnace() || !paperBank.length) return;
+    const type = paperBank.pop(); // permanently removed from inventory
+    furnaceBoost = Math.min(MAX_FURNACE_BOOST, furnaceBoost + 5);
+    saveGame();
+    const mouth = furnaceMouthScreen();
+    const feetY = launcherSurfaceY(player.x) - player.jumpH;
+    const dir = player.facing < 0 ? -1 : 1;
+    // Same red minus popup as the flight collectible gain, directly above his head.
+    toast('-' + COLLECTIBLE_LABELS[type], '#e03131', player.x, feetY - 90);
+    furnaceItems.push({
+      type,
+      sx: Math.max(30, Math.min(W - 30, player.x + dir * 52)),
+      sy: feetY - 78,
+      tx: mouth.x, ty: mouth.y,
+      delay: 0.45, duration: 0.55, burn: 0.24,
+      t: 0, phase: Math.random() * 1.7
+    });
+  }
   function updateFurnace(dt) {
     const dtSec = dt / 60;
     for (let i = furnaceItems.length - 1; i >= 0; i--) {
       const item = furnaceItems[i];
       item.t += dtSec;
-      if (item.t >= item.delay + item.duration) {
-        furnaceBoost += 5;
+      if (item.t >= item.delay + item.duration + item.burn) {
+        spawnCollectibleBurst(item.tx, item.ty - 8, '#e03131');
         furnaceItems.splice(i, 1);
       }
     }
   }
   function drawFurnacePapers() {
     if (!furnaceItems.length) return;
-    const baseSize = 24;
+    const baseSize = FURNACE_ITEM_SIZE;
+    const time = performance.now() / 125;
     for (const item of furnaceItems) {
-      if (item.t < item.delay) continue;
-      const u = Math.min(1, (item.t - item.delay) / item.duration);
-      const x = item.sx + (item.tx - item.sx) * u;
-      const y = item.sy + (item.ty - item.sy) * u - Math.sin(u * Math.PI) * 34;
-      const size = baseSize * (1 - 0.35 * u);
-      const img = collectibleImages[item.type][Math.floor(performance.now() / 125 + item.phase) % COLLECTIBLE_FRAMES];
+      let x, y, size, rot = 0, alpha = 1;
+      if (item.t < item.delay) {
+        // Hold next to Jonathan, enlarged, so the player can see what is being thrown.
+        const hold = item.t / Math.max(0.01, item.delay);
+        x = item.sx;
+        y = item.sy + Math.sin(hold * Math.PI * 2) * 2;
+        size = baseSize;
+        rot = Math.sin(hold * Math.PI) * 0.12;
+      } else if (item.t < item.delay + item.duration) {
+        const u = (item.t - item.delay) / item.duration;
+        x = item.sx + (item.tx - item.sx) * u;
+        y = item.sy + (item.ty - item.sy) * u - Math.sin(u * Math.PI) * 28;
+        size = baseSize * (1 - 0.35 * u);
+        rot = u * Math.PI * 2;
+      } else {
+        // Very brief burn at the furnace mouth, then gone.
+        const u = Math.min(1, (item.t - item.delay - item.duration) / item.burn);
+        x = item.tx; y = item.ty;
+        size = baseSize * 0.65 * (1 - 0.6 * u);
+        alpha = 1 - u;
+        rot = (1 + u) * Math.PI * 2;
+        ctx.save();
+        ctx.globalAlpha = (1 - u) * 0.65;
+        ctx.fillStyle = '#ff8c28';
+        ctx.beginPath(); ctx.arc(item.tx, item.ty, 8 + 9 * u, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      const img = collectibleImages[item.type][Math.floor(time + item.phase) % COLLECTIBLE_FRAMES];
       if (!img.complete || !img.naturalWidth) continue;
       ctx.save();
+      ctx.globalAlpha = alpha;
       ctx.translate(x, y);
-      ctx.rotate(u * Math.PI * 2);
-      ctx.globalAlpha = 1 - 0.15 * u;
+      ctx.rotate(rot);
       ctx.drawImage(img, -size / 2, -size / 2, size, size);
       ctx.restore();
     }
@@ -3057,6 +3303,14 @@
     drawPlayer(86, player.x, player.facing, player.jumpH, player.walking, player.airborne, feetY);
     drawPistonChamberFront(k, offsetX, offsetY);
     drawFurnacePapers();
+    ctx.save();
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life / 25);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.restore();
+    drawToasts();
     drawWeatherFront();
     drawVignette(.5);
   }
@@ -3067,19 +3321,23 @@
     { name: 'Birds', iconBase: 1, upgrades: [
       {
         id: 'grass', name: 'Grass', price: 10, available: true,
-        desc: 'Geese love grazing.'
+        desc: 'Geese love grazing.',
+        icon: 'upgrades/upgrade-grass.png'
       },
       {
         id: 'clover', name: 'Clover', price: 10, available: true,
-        desc: 'The fowl\'s favourite.'
+        desc: 'The fowl\'s favourite.',
+        icon: 'upgrades/upgrade-clover.png'
       },
       {
         id: 'worm', name: 'Worm', price: 10, available: true,
-        desc: 'Wrigglers for robins.'
+        desc: 'Wrigglers for robins.',
+        icon: 'upgrades/upgrade-worm.png'
       },
       {
         id: 'mouse', name: 'Mouse', price: 10, available: true,
-        desc: 'Breakfast for barn owls.'
+        desc: 'Breakfast for barn owls.',
+        icon: 'upgrades/upgrade-mouse.png'
       },
       {
         id: 'birdcage', name: 'Birdcage', price: 20, available: true,
@@ -3585,18 +3843,71 @@
     const entry = list[pick];
     return Array.isArray(entry) ? entry : [entry];
   }
+  function takePaper(type, count) {
+    let taken = 0;
+    for (let i = paperBank.length - 1; i >= 0 && taken < count; i--) {
+      if (paperBank[i] === type) { paperBank.splice(i, 1); taken++; }
+    }
+    return taken;
+  }
+  function buildTradeLines(item) {
+    const trade = UPGRADE_TRADES[item.id];
+    if (!trade) return [];
+    const words = NUMBER_WORDS[trade.count] || String(trade.count);
+    const plural = PAPER_PLURALS[trade.type] || COLLECTIBLE_NAMES[trade.type] || trade.type;
+    const have = paperCount(trade.type);
+    return [
+      { character: 'shop-owner', content: TRADE_ASKS[trade.type](words) },
+      { character: 'shop-owner',
+        content: `I'll give you ${item.name} for ${words} ${plural}. What do you say?`,
+        choices: [
+          { label: `Give him ${words} ${plural} (you have ${have})`, action: () => resolveTrade(item) },
+          { label: 'Not now', action: () => {
+            dialogueLines = [{ character: 'shop-owner', content: 'Maybe next time, Jonathan.' }];
+            dialogueIndex = 0;
+            renderDialogue();
+          } }
+        ] }
+    ];
+  }
+  function resolveTrade(item) {
+    const trade = UPGRADE_TRADES[item.id];
+    if (!trade) { closeDialogue(); return; }
+    const have = paperCount(trade.type);
+    const plural = PAPER_PLURALS[trade.type] || COLLECTIBLE_NAMES[trade.type] || trade.type;
+    if (have < trade.count) {
+      dialogueLines = [{ character: 'shop-owner',
+        content: `You've only got ${have} ${plural}. I need ${trade.count} — come back when you have enough!` }];
+      dialogueIndex = 0;
+      renderDialogue();
+      return;
+    }
+    takePaper(trade.type, trade.count);
+    item.owned = true;
+    if (item.id === 'bird-brain') releaseBirdsToShop();
+    saveGame();
+    dialogueLines = [{ character: 'shop-owner', content: `A pleasure doing business! The ${item.name} is yours.` }];
+    dialogueIndex = 0;
+    renderDialogue();
+  }
   function startShopDialogue() {
     if (shopChatThisVisit) return;
     shopChatThisVisit = true;
-    let lines;
-    if (!shopWelcomePlayed) { shopWelcomePlayed = true; lines = (dialogueData && dialogueData.welcome) || []; }
-    else lines = pickAmbientLines();
+    let lines = [];
+    if (!shopWelcomePlayed) {
+      shopWelcomePlayed = true;
+      lines = ((dialogueData && dialogueData.welcome) || []).slice();
+    }
+    const tradeItem = UPGRADE_BOXES.find(b => b.available && !b.owned && UPGRADE_TRADES[b.id]);
+    if (tradeItem) {
+      lines = lines.concat(buildTradeLines(tradeItem));
+    } else if (!lines.length) {
+      lines = pickAmbientLines();
+    }
     openDialogue(lines);
   }
   function talkToShopkeeper() {
     if (shopRoom !== 0 || dialogueOpen || sellModalOpen || !atShopCounter()) return;
-    // Selling is its own dialogue and does not count as the visit's chat.
-    if (paperBank.length > 0) { openSellDialogue(); return; }
     if (shopChatThisVisit) {
       shopNotice = 'You have already chatted with the shopkeeper this visit.';
       shopNoticeUntil = performance.now() + 2000;
@@ -3611,12 +3922,35 @@
     $('dialogue-box').classList.remove('hidden');
     renderDialogue();
   }
+  function chooseDialogueChoice(index) {
+    const line = dialogueLines[dialogueIndex];
+    if (!line || !line.choices) return;
+    const choice = line.choices[index];
+    if (!choice) return;
+    if (choice.action) choice.action();
+    else advanceDialogue();
+  }
   function renderDialogue() {
     const line = dialogueLines[dialogueIndex];
     if (!line) return;
     $('dialogue-speaker').textContent = SPEAKERS[line.character] || line.character;
     $('dialogue-text').textContent = line.content;
-    $('dialogue-hint').textContent = dialogueIndex === dialogueLines.length - 1 ? 'Enter ▸ close' : 'Enter ▸';
+    const choicesEl = $('dialogue-choices');
+    choicesEl.innerHTML = '';
+    if (line.choices && line.choices.length) {
+      line.choices.forEach((choice, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = choice.label;
+        btn.addEventListener('click', () => chooseDialogueChoice(idx));
+        choicesEl.appendChild(btn);
+      });
+      choicesEl.classList.remove('hidden');
+      $('dialogue-hint').textContent = 'Enter ▸ yes · Esc ▸ no';
+    } else {
+      choicesEl.classList.add('hidden');
+      $('dialogue-hint').textContent = dialogueIndex === dialogueLines.length - 1 ? 'Enter ▸ close' : 'Enter ▸';
+    }
   }
   function advanceDialogue() {
     if (!dialogueOpen) return;
@@ -3627,6 +3961,8 @@
   function closeDialogue() {
     dialogueOpen = false;
     dialogueLines = []; dialogueIndex = 0;
+    $('dialogue-choices').innerHTML = '';
+    $('dialogue-choices').classList.add('hidden');
     $('dialogue-box').classList.add('hidden');
     const onClose = dialogueOnClose;
     dialogueOnClose = null;
@@ -3738,26 +4074,12 @@
     aiming = true;
     padLocked = true;
     stopHubAmbience(); // fades out as he mounts the launchpad
+    stopWind(true); // silent on the launchpad and during the ascent
     // Centre him on the piston, same as the flight start position.
     const { k, offsetX } = launcherTransform();
     player.x = LAY.VX * k + offsetX;
     maxBoostUntil = 0;
     resetBirdFatigue();
-    // Send every collected paper item into the furnace; each arriving item
-    // offsets the boost meter by 5%.
-    furnaceItems.length = 0;
-    furnaceBoost = 0;
-    const mouth = furnaceMouthScreen();
-    const startX = player.x, startY = launcherPlatform().y - 72;
-    const n = paperBank.length;
-    const stagger = n > 1 ? Math.min(0.16, 0.9 / (n - 1)) : 0;
-    for (let i = 0; i < n; i++) {
-      furnaceItems.push({
-        type: paperBank[i],
-        sx: startX, sy: startY, tx: mouth.x, ty: mouth.y,
-        delay: i * stagger, t: 0, duration: 0.36, phase: i * 1.7
-      });
-    }
     startLaunchTheme();
   }
   function updateLauncher(dt) {
@@ -3773,6 +4095,15 @@
     }
     if (aiming) { player.jumpH = 0; player.jumpV = 0; player.airborne = false; }
     else updateJumpPhysics(dt, 0);
+    updateFurnace(dt);
+    for (let i = toasts.length - 1; i >= 0; i--) {
+      const t = toasts[i];
+      t.y -= 40 * dt / 60;
+      t.life -= dt / 60;
+      if (t.life <= 0) toasts.splice(i, 1);
+    }
+    for (const part of particles) { part.life -= dt; part.y += 1.3 * dt; }
+    particles = particles.filter(part => part.life > 0);
     // Turning back down the stairs hands the view back to the hub.
     const gx = (player.x - offsetX) / k;
     const step = stairIndexAt(gx);
@@ -3787,8 +4118,6 @@
     if (!onPad && aiming && !active) {
       aiming = false;
       padLocked = false;
-      furnaceItems.length = 0;
-      furnaceBoost = 0;
       stopLaunchTheme();
       startHubAmbience(true);
     }
@@ -3798,7 +4127,6 @@
     flySpeed = FLY_RATE;
     flyAngle = (flyAngle + flySpeed*dt) % (Math.PI * 2);
     powerLevel = pressureFromAngle();
-    updateFurnace(dt);
     updateHud();
   }
   function updateSleigh(dt) {
@@ -4233,6 +4561,7 @@
   function update(dt) {
     if (!gameStarted || paused || transitioning) return;
     updateLauncherCoast(dt);
+    if (landingImpact) { updateLandingImpact(dt); return; }
     if (scene === 'intro' || scene === 'hub') { updateHub(dt); return; }
     if (scene === 'sleigh') { updateSleigh(dt); return; }
     if (scene === 'shop') { updateShop(dt); return; }
@@ -4241,6 +4570,7 @@
     if(!active) return;
     updateGiantSatellite(dt);
     if (endingSequence) return;
+    flightAnimClock += dt;
 
     // Rocket Santa steering: hold left or right and the rocket tilts,
     // leaning into the hold to push Santa up or settle him down.
@@ -4260,11 +4590,6 @@
     if(burning&&santa.fuel>0) {
       santa.vy-= .21*dt;
       santa.fuel=Math.max(0,santa.fuel-.4*dt);
-      if(Math.random()<.8) particles.push({
-        x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+24,
-        radius:2+Math.random()*4, life:20,
-        color:Math.random()>.5?'#ff9b32':'#fff0a6'
-      });
     }
     // Active launch/pudding boost: extra upward thrust while it drains.
     // Higher boosts take longer to drain.
@@ -4292,7 +4617,6 @@
     if(!flightApexed && santa.vy>=0) { flightApexed=true; stopFlightTheme(); }
     maxAltitude=Math.max(maxAltitude,GROUND-32-santa.y);
     cameraY=Math.max(0,250-santa.y);
-    updateWindForAltitude();
 
     particles.forEach(p=>{p.life-=dt;p.y+=1.3*dt;});
     particles=particles.filter(p=>p.life>0);
@@ -4318,24 +4642,30 @@
       if (burnUpTimer <= 0) { finish(); return; }
     }
     updateHud();
-    if(santa.y>=GROUND-32&&santa.vy>0){santa.y=GROUND-32;finish();}
+    if(santa.y>=GROUND-32&&santa.vy>0){santa.y=GROUND-32;startLandingImpact(santa.vy);}
   }
   function frame(time) {
-    const dt=Math.min((time-lastTime||16.67)/16.67,2) / SLOW_FACTOR; lastTime=time;
-    updateStorm(dt); updateScenery(dt); update(dt); updateWalkSound(); syncHubAmbience(); draw(); requestAnimationFrame(frame);
+    const dt=Math.min((time-lastTime||16.67)/16.67,2) / SLOW_FACTOR
+      / (launchSlowMoActive() ? LAUNCH_SLOWMO_FACTOR : 1);
+    lastTime=time;
+    updateStorm(dt); updateScenery(dt); update(dt); updateWalkSound(); syncHubAmbience(); syncWind(); draw(); requestAnimationFrame(frame);
   }
   function launch() {
     if (!gameStarted || paused || !aiming || transitioning || scene !== 'launcher') return;
     stopLaunchTheme();
     // Capture the meter at the moment of launch: 100% is a perfect boost.
-    // Any banked paper items are burned as boost fuel: +5% per item, added
-    // as an offset to the achieved boost.
-    const rawBoost = powerLevel + paperBank.length * 5;
+    // Paper thrown into the furnace adds +5% boost per item, already
+    // accumulated in furnaceBoost. Unburned paper stays in the inventory.
+    const rawBoost = powerLevel + furnaceBoost;
     const boostPct = Math.round(rawBoost);
     const boostMultiplier = Math.max(0, rawBoost / 100);
     const maxBoostAchieved = powerLevel >= 99;
     const MAX_BOOST = -12;
-    paperBank.length = 0;
+    const appliedFurnaceBoost = Math.min(MAX_FURNACE_BOOST, furnaceBoost);
+    furnaceBoostPopupPct = Math.round(appliedFurnaceBoost);
+    furnaceBoostUntil = appliedFurnaceBoost > 0
+      ? performance.now() + MAX_BOOST_POPUP_SECONDS * 1000
+      : 0;
     furnaceItems.length = 0;
     furnaceBoost = 0;
     rollPaperPrices(); // today's paper prices change between flights
@@ -4348,6 +4678,7 @@
     reset(plat.y - 30, plat.x);
     active = true;
     scene = 'flight';
+    launchSlowMoUntil = performance.now() + LAUNCH_SLOWMO_SECONDS * 1000;
     santa.vy = MAX_BOOST * boostMultiplier;
     endingSatellite = null;
     endingSequence = false;
@@ -4535,6 +4866,8 @@
     flock.length = 0;
     activeBirds = 0;
     paperBank.length = 0;
+    furnaceItems.length = 0;
+    furnaceBoost = 0;
     storedAirliners.length = 0;
     airliners.length = 0;
     storedRockets.length = 0;
@@ -4622,10 +4955,7 @@
     if (shopRoom === 1) {
       const hit = suitRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
       if (hit) openUpgradeModal(hit.item);
-      return;
     }
-    const hit = shopBoxRects.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
-    if (hit) openUpgradeModal(UPGRADE_BOXES[hit.i]);
   });
   $('resume').addEventListener('click',()=>setPaused(false));
   window.addEventListener('keydown', (e) => {
@@ -4636,6 +4966,10 @@
     if (sellModalOpen) {
       if (e.code === 'Escape') { e.preventDefault(); closeSellDialogue(); }
       return;
+    }
+    if (dialogueOpen && dialogueLines[dialogueIndex] && dialogueLines[dialogueIndex].choices) {
+      if (e.code === 'Enter') { e.preventDefault(); chooseDialogueChoice(0); return; }
+      if (e.code === 'Escape') { e.preventDefault(); chooseDialogueChoice(1); return; }
     }
     if(e.code==='Escape'){e.preventDefault(); if(upgradeModalOpen){ closeUpgradeModal(); return; } setPaused(!paused);return;}
     if(paused) return;
@@ -4670,6 +5004,9 @@
         if(player.x <= SHOP_EXIT_X){ if(!shopExitBlocked) exitShop(); }
         else if(atShopCounter()) talkToShopkeeper();
         return;
+      }
+      if(scene === 'launcher' && !aiming && aboveFurnace() && paperBank.length > 0){
+        e.preventDefault(); throwFuelInFurnace(); return;
       }
       if(scene === 'launcher' && !aiming && touchingLaunchpad()){ e.preventDefault(); mountLauncher(); return; }
     }
@@ -5066,9 +5403,11 @@
     else stopTrack(track);
   }
 
-  // Wind in the launcher focus view, faded in and out around the visit.
+  // Wind: in the launcher when Jonathan is not loaded in it, and during the
+  // descent. Silent on the launchpad and during the ascent.
   const windTrack = makeTrack('./sfx/wind-1.mp3', 0.25);
   const WIND_FADE = 0.8; // seconds
+  let windFadeInUntil = 0;
   function fadeTrack(track, to, seconds, stopAfter = false) {
     if (!track.gain) return;
     const token = ++track.fadeToken;
@@ -5078,33 +5417,65 @@
     track.gain.gain.linearRampToValueAtTime(to, now + seconds);
     if (stopAfter) setTimeout(() => { if (track.fadeToken === token) stopTrack(track); }, seconds*1000);
   }
+  function windAltitudeFactor() {
+    if (scene !== 'flight') return 1;
+    const altM = currentAltitudeMetres();
+    // Wind stays at full volume up to the cloud peak, then fades in step with
+    // the clouds thinning out, and is silent at 20,000 m and above.
+    return altM <= 10000 ? 1 : Math.max(0, cloudDensityAt(altM));
+  }
+  function windTargetVolume() { return windTrack.volume * windAltitudeFactor(); }
+  function windSceneActive() {
+    if (!gameStarted) return false;
+    if (scene === 'launcher') return !aiming && !active;
+    if (scene === 'flight') return active && flightApexed && windAltitudeFactor() > 0;
+    return false;
+  }
   function startWind() {
+    if (!windSceneActive()) return;
     const ctx = getAudioCtx();
     ctx.resume().catch(() => {});
-    if (windTrack.source) { fadeTrack(windTrack, windTrack.volume, WIND_FADE); return; }
+    const target = windTargetVolume();
+    if (windTrack.source) {
+      windTrack.fadingOut = false;
+      windFadeInUntil = performance.now() + WIND_FADE * 1000;
+      fadeTrack(windTrack, target, WIND_FADE);
+      return;
+    }
     loadTrack(windTrack).then(buf => {
-      if (!buf || windTrack.source || scene !== 'launcher') return;
+      if (!buf || windTrack.source || !windSceneActive()) return;
+      windTrack.fadeToken++;
+      windTrack.fadingOut = false;
       const src = ctx.createBufferSource();
       src.buffer = buf; src.loop = true;
       const gain = ctx.createGain(); gain.gain.value = 0;
       src.connect(gain).connect(ctx.destination);
       src.start();
       windTrack.source = src; windTrack.gain = gain;
-      fadeTrack(windTrack, windTrack.volume, WIND_FADE);
+      windFadeInUntil = performance.now() + WIND_FADE * 1000;
+      fadeTrack(windTrack, target, WIND_FADE);
     });
   }
-  function stopWind() { if (windTrack.source) fadeTrack(windTrack, 0, WIND_FADE, true); }
+  function stopWind(immediate = false) {
+    if (immediate) { stopTrack(windTrack); return; }
+    if (!windTrack.source || windTrack.fadingOut) return;
+    windTrack.fadingOut = true;
+    fadeTrack(windTrack, 0, WIND_FADE, true);
+  }
   function updateWindForAltitude() {
     if (!windTrack.source || !windTrack.gain) return;
-    const altM = currentAltitudeMetres();
-    // Wind stays at full volume up to the cloud peak, then fades in step with
-    // the clouds thinning out, and stops completely at 20,000 m.
-    const factor = altM <= 10000 ? 1 : cloudDensityAt(altM);
-    if (factor <= 0) { stopTrack(windTrack); return; }
-    const target = windTrack.volume * factor;
+    if (windTrack.fadingOut || performance.now() < windFadeInUntil) return;
+    const target = windTargetVolume();
+    if (target <= 0) { stopTrack(windTrack); return; }
     const now = getAudioCtx().currentTime;
     windTrack.gain.gain.cancelScheduledValues(now);
     windTrack.gain.gain.setValueAtTime(target, now);
+  }
+  function syncWind() {
+    if (!gameStarted || paused) return;
+    if (!windSceneActive()) { stopWind(); return; }
+    if (!windTrack.source || windTrack.fadingOut) { startWind(); return; }
+    updateWindForAltitude();
   }
   let themeAllowed = true;
   const playTheme = () => {
@@ -5218,8 +5589,8 @@
   const preloadAssets = [
     { url: 'tutorial-screen.png', type: 'image' },
     { url: 'sprites/jc-main.webp', type: 'image' },
-    { url: 'sprites/jc-fly.png', type: 'image' },
-    { url: 'sprites/jc-fall.png', type: 'image' },
+    { url: 'sprites/jc-fly-2.png', type: 'image' },
+    { url: 'sprites/jc-fall-2.png', type: 'image' },
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
