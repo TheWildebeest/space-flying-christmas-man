@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Jonathan Christmas | v0.3.0</title>
+<title>Jonathan Christmas | v0.6.5</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <style>
   @font-face { font-family:'Molle'; font-style:italic; src:url(fonts/molle.woff2) format('woff2'); font-display:swap; }
@@ -19,7 +19,8 @@
     letter-spacing:.03em; pointer-events:none;
     box-shadow:0 6px 18px #0007, inset 0 0 18px #0f2a1a; }
   /* Fixed slots so changing digit counts never shifts the row. */
-  #alt { min-width:13ch; text-align:right; }
+  #alt { min-width:19ch; text-align:right; }
+  #speed { min-width:18ch; text-align:right; }
   #fuel { min-width:9ch; text-align:right; }
   #fuel-value { font-weight:800; }
   #boost-display { min-width:19ch; text-align:right; }
@@ -91,6 +92,27 @@
   .menu-buttons { display:flex; flex-direction:column; gap:12px; }
   #menu-tutorial { background:#344b70; color:#fff; font-size:18px; padding:14px 22px; }
   #menu-play { background:#ffd166; color:#253047; font-size:18px; padding:14px 30px; }
+  #menu-new-game { background:#344b70; color:#fff; font-size:18px; padding:14px 26px; }
+  #menu-new-game.hidden { display:none; }
+  #intro-screen { position:absolute; inset:0; z-index:15; background:#000;
+    display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #intro-screen.hidden { display:none; }
+  #intro-text { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    padding:0 52px; text-align:center; color:#f1efea;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-style:normal; font-size:clamp(18px, 2.7vw, 32px); line-height:1.5; white-space:pre-line;
+    text-shadow:.03em 0 0 #a8171f, -.03em 0 0 #a8171f, 0 .03em 0 #a8171f, 0 -.03em 0 #a8171f;
+    animation:intro-text-in .6s ease-out both; }
+  #intro-text.hidden, #intro-video.hidden { display:none; }
+  #intro-video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #intro-skip { position:absolute; right:24px; bottom:24px; z-index:2;
+    background:rgba(23,52,92,.9); color:#e8f0ff; border:1px solid #52668e;
+    font:800 13px system-ui, sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+  #intro-skip:hover { background:#17345c; color:#fff; }
+  @keyframes intro-text-in {
+    from { opacity:0; transform:translateY(8px); }
+    to { opacity:1; transform:translateY(0); }
+  }
   #pause-screen { position:absolute; inset:0; z-index:4; display:flex; align-items:center; justify-content:center;
     background:#101a35cc; }
   .pause-card { text-align:center; padding:24px 32px; border-radius:16px; background:#17345ce6;
@@ -111,6 +133,31 @@
     letter-spacing:.03em; white-space:nowrap; pointer-events:none;
     box-shadow:0 6px 18px #0007, inset 0 0 18px #0f2a1a; }
   #interact-console.hidden { display:none; }
+  #sell-modal { position:absolute; inset:0; z-index:8; background:#0d1730b8;
+    display:flex; align-items:center; justify-content:center; padding:18px; }
+  #sell-modal.hidden { display:none; }
+  .sell-card { width:min(560px, 100%); max-height:100%; overflow-y:auto;
+    background:#0b1628f5; border:1px solid #52668e; border-radius:12px; padding:16px 18px;
+    color:#e8f0ff; box-shadow:0 12px 40px #0009;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .sell-title { margin:0 0 8px; color:#ffd166; font-size:15px; letter-spacing:.06em;
+    text-transform:uppercase; }
+  .sell-speech { margin-bottom:12px; padding:10px 12px; border-radius:8px;
+    background:#17345c; border-left:3px solid #ffd166; font-size:14px; }
+  .sell-row { display:flex; align-items:center; gap:8px; padding:4px 0; font-size:12.5px; }
+  .sell-row.zero { opacity:.45; }
+  .sell-sprite { width:34px; height:34px; object-fit:contain; flex:none; }
+  .sell-name { flex:none; }
+  .sell-dots { flex:1; border-bottom:1px dotted #3a4a66; transform:translateY(-4px); }
+  .sell-count { min-width:5ch; text-align:right; }
+  .sell-price { min-width:10ch; text-align:right; color:#8fa6c8; }
+  .sell-subtotal { min-width:6ch; text-align:right; color:#ffd166; font-weight:800; }
+  .sell-total { display:flex; justify-content:space-between; margin-top:10px; padding-top:8px;
+    border-top:1px dashed #3a4a66; color:#6fe0a3; font-size:13px; }
+  .sell-actions { display:flex; gap:10px; margin-top:12px; }
+  .sell-actions button { flex:1; }
+  #sell-confirm { background:#ffd166; color:#253047; }
+  #sell-close { background:#344b70; color:#fff; }
   #upgrade-modal { position:absolute; inset:0; z-index:6; background:#0d173099; }
   #upgrade-modal.hidden { display:none; }
   .upgrade-card { position:absolute; top:0; right:0; bottom:0; width:33.333%; min-width:190px;
@@ -125,11 +172,100 @@
   #upgrade-owned.hidden { display:none; }
   #upgrade-owned input { width:16px; height:16px; accent-color:#ffd166; }
   .upgrade-card h3 { margin:0; color:#ffd166; font-size:18px; }
-  .upgrade-card p { margin:0; width:100%; height:150px; overflow-y:auto; padding-right:6px;
+  .upgrade-card p { margin:0; width:100%; height:110px; overflow-y:auto; padding-right:6px;
     color:#c9d8f0; font-size:13px; line-height:1.45; text-align:left; }
-  .upgrade-card button { margin-top:auto; width:100%; background:#ffd166; color:#253047; }
+  #upgrade-price-row { display:flex; justify-content:space-between; gap:8px; width:100%;
+    color:#c9d8f0; font-size:12px; }
+  #upgrade-price-row.hidden { display:none; }
+  #upgrade-price { color:#ffd166; font-weight:800; }
+  .upgrade-actions { margin-top:auto; width:100%; display:flex; flex-direction:column; gap:8px; }
+  .upgrade-card button { width:100%; background:#ffd166; color:#253047; }
+  #upgrade-close { background:#344b70; color:#fff; }
+  #upgrade-buy.hidden { display:none; }
+  #debrief-modal { position:absolute; inset:0; z-index:8; background:#050a16d9; }
+  #debrief-modal.hidden { display:none; }
+  .debrief-card { position:absolute; inset:0; display:flex; flex-direction:column;
+    background:#0b1628f5; border:1px solid #52668e; padding:18px 22px;
+    color:#e8f0ff; box-shadow:inset 0 0 30px #0f2a1a;
+    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-y:auto; }
+  .debrief-title { margin:0 0 10px; color:#6fe0a3; font-size:16px; letter-spacing:.08em;
+    text-transform:uppercase; }
+  .debrief-category { margin:6px 0 4px; color:#8fa6c8; font-size:11px; letter-spacing:.10em;
+    text-transform:uppercase; }
+  .debrief-flight { flex:none; display:flex; flex-direction:column; gap:5px;
+    border-top:1px dashed #3a4a66; border-bottom:1px dashed #3a4a66;
+    padding:8px 16px 8px 0; }
+  .debrief-receipt { flex:1; display:flex; flex-direction:column; gap:3px;
+    border-bottom:1px dashed #3a4a66;
+    padding:6px 16px 6px 0; overflow-y:auto; }
+  .debrief-row { position:relative; display:flex; align-items:center; gap:10px; font-size:13px;
+    transition:opacity .25s ease, transform .25s ease; }
+  .debrief-row.zero { opacity:.55; }
+  .debrief-row.pending { opacity:0; transform:translateX(10px); }
+  .debrief-sparkle { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
+  .debrief-star { position:absolute; left:0; top:0; width:6px; height:6px; opacity:0;
+    clip-path:polygon(50% 0%, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0% 50%, 40% 40%);
+    animation:debrief-sparkle .55s ease-out forwards; }
+  @keyframes debrief-sparkle {
+    0% { opacity:1; transform:translate(0,0) scale(.25) rotate(0deg); }
+    45% { opacity:1; transform:translate(calc(var(--dx)*.7), calc(var(--dy)*.7)) scale(1.15) rotate(calc(var(--rot)*.6)); }
+    100% { opacity:0; transform:translate(var(--dx), var(--dy)) scale(.15) rotate(var(--rot)); }
+  }
+  .debrief-sprite { width:30px; height:30px; object-fit:contain; flex:none;
+    filter:drop-shadow(0 4px 8px #0006); }
+  .debrief-stat-icon { display:flex; align-items:center; justify-content:center;
+    color:#6fb7ff; font-size:16px; filter:none; }
+  .debrief-name { flex:none; min-width:12ch; color:#e8f0ff; }
+  .debrief-dots { flex:0 0 22px; border-bottom:1px dotted #3a4a66; transform:translateY(-4px); margin:0 6px 0 2px; }
+  .debrief-count { position:relative; min-width:4ch; text-align:left; color:#ffd166; font-weight:800; font-size:15px; }
+  .debrief-best { margin-left:2px; color:#8fa6c8; font-size:11px; white-space:nowrap; }
+  .debrief-record { display:inline-flex; align-items:center; gap:3px; color:#ffd166;
+    font-size:11px; font-weight:800; letter-spacing:.06em; white-space:nowrap;
+    text-shadow:0 0 6px #ffd16699; animation:record-pop .35s ease-out both; }
+  .debrief-record::before { content:'✦'; color:#fff; animation:record-twinkle .55s ease-in-out infinite alternate; }
+  .debrief-record::after { content:'✦'; color:#6fe0a3; animation:record-twinkle .4s ease-in-out infinite alternate-reverse; }
+  @keyframes record-pop {
+    0% { opacity:0; transform:scale(.6); }
+    70% { opacity:1; transform:scale(1.12); }
+    100% { opacity:1; transform:scale(1); }
+  }
+  @keyframes record-twinkle {
+    from { opacity:.25; transform:scale(.7) rotate(0deg); }
+    to { opacity:1; transform:scale(1.2) rotate(90deg); }
+  }
+  .debrief-empty { color:#8fa6c8; font-size:13px; padding:8px 0; }
+  .debrief-total { display:flex; justify-content:space-between; margin-top:10px;
+    color:#6fe0a3; font-size:13px; letter-spacing:.04em; }
+  #debrief-close { margin-top:12px; align-self:center; min-width:260px;
+    background:#ffd166; color:#253047; }
+  #debrief-close.hidden { display:none; }
+  #ending-screen { position:absolute; inset:0; z-index:20; background:#000;
+    display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  #ending-screen.hidden { display:none; }
+  #ending-video { width:100%; height:100%; object-fit:contain; background:#000; }
+  #ending-video.hidden { display:none; }
+  #credits-screen { position:absolute; inset:0; background:#000; overflow:hidden;
+    color:#e8f0ff; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  #credits-screen.hidden { display:none; }
+  .credits-roll { position:absolute; left:0; right:0; top:100%;
+    display:flex; flex-direction:column; align-items:center; gap:14px;
+    padding:0 32px; text-align:center; }
+  .credits-roll h2 { margin:0; font-family:'Molle', Georgia, serif; font-style:italic; font-weight:400;
+    font-size:42px; line-height:1.05; color:#f1efea;
+    text-shadow:.035em 0 0 #a8171f, -.035em 0 0 #a8171f, 0 .035em 0 #a8171f, 0 -.035em 0 #a8171f,
+      .025em .025em 0 #a8171f, -.025em .025em 0 #a8171f, .025em -.025em 0 #a8171f, -.025em -.025em 0 #a8171f; }
+  .credits-sub { font-family:'Molle', Georgia, serif; font-style:italic;
+    font-size:24px; color:#d62828;
+    text-shadow:.05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff; }
+  .credit-line { font-size:13px; letter-spacing:.08em; line-height:1.6; color:#c9d8f0; text-transform:uppercase; }
+  .credit-role { color:#6fe0a3; font-weight:800; }
+  .credits-end { margin-top:20px; color:#ffd166; font-weight:800; letter-spacing:.2em; }
+  #credits-return { position:absolute; left:50%; bottom:26px; transform:translateX(-50%);
+    min-width:240px; z-index:2; background:#ffd166; color:#253047;
+    font:800 18px system-ui, sans-serif; padding:14px 28px; }
+  #credits-return.hidden { display:none; }
   #game-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none;
-    transition:opacity .35s ease; z-index:7; }
+    transition:opacity 380ms ease; z-index:7; }
   button { border:0; border-radius:11px; padding:12px 16px; font:800 16px system-ui; cursor:pointer; touch-action:none; user-select:none; }
   button:disabled { opacity:.4; cursor:default; }
   #loading-screen { position:fixed; inset:0; z-index:1000; background:#000; display:flex; flex-direction:column;
@@ -158,7 +294,8 @@
     <canvas id="game" width="720" height="440" aria-label="Rocket Santa game"></canvas>
     <div class="hud" id="hud">
       <span id="alt">ALTITUDE 0m</span>
-      <span id="fuel">FUEL <span id="fuel-value">100</span>%</span>
+      <span id="speed">SPEED 0 km/h</span>
+      <span id="fuel">STAMINA <span id="fuel-value">100</span>%</span>
       <span id="boost-display">LAUNCH BOOST <span id="boost-value">0</span>%</span>
     </div>
     <div id="tutorial-screen">
@@ -232,9 +369,15 @@
           <div class="menu-buttons">
             <button id="menu-tutorial">Tutorial</button>
             <button id="menu-play">Play</button>
+            <button id="menu-new-game" class="hidden">New Game</button>
           </div>
         </div>
       </div>
+    </div>
+    <div id="intro-screen" class="hidden" role="dialog" aria-label="Introduction">
+      <div id="intro-text" class="hidden"></div>
+      <video id="intro-video" class="hidden" playsinline preload="auto"></video>
+      <button id="intro-skip" type="button">Skip intro</button>
     </div>
     <div id="pause-screen" class="hidden">
       <div class="pause-card">
@@ -248,13 +391,56 @@
       <div id="dialogue-hint">Space ▸</div>
     </div>
     <div id="interact-console" class="hidden"></div>
+    <div id="sell-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Sell paper">
+      <div class="sell-card">
+        <h2 class="sell-title">Sell Paper</h2>
+        <div class="sell-speech" id="sell-speech"></div>
+        <div id="sell-list"></div>
+        <div class="sell-total"><span>OFFER TOTAL</span><span id="sell-total">$0</span></div>
+        <div class="sell-actions">
+          <button id="sell-confirm">SELL ALL</button>
+          <button id="sell-close">NOT NOW</button>
+        </div>
+      </div>
+    </div>
     <div id="upgrade-modal" class="hidden">
       <div class="upgrade-card">
         <img id="upgrade-icon" alt="">
         <h3 id="upgrade-title"></h3>
         <p id="upgrade-desc"></p>
+        <div id="upgrade-price-row"><span id="upgrade-price"></span><span id="upgrade-cash"></span></div>
         <label id="upgrade-owned" class="hidden"><input type="checkbox" id="upgrade-owned-check" checked disabled> You own this item</label>
-        <button id="upgrade-close">Close</button>
+        <div class="upgrade-actions">
+          <button id="upgrade-buy">BUY</button>
+          <button id="upgrade-close">Close</button>
+        </div>
+      </div>
+    </div>
+    <div id="debrief-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Flight debrief">
+      <div class="debrief-card">
+        <h2 class="debrief-title">Flight Debrief</h2>
+        <div class="debrief-category">Flight</div>
+        <div class="debrief-flight" id="debrief-flight"></div>
+        <div class="debrief-category">Collected</div>
+        <div class="debrief-receipt" id="debrief-receipt"></div>
+        <div class="debrief-total"><span>ITEMS COLLECTED</span><span id="debrief-total-count">0</span></div>
+        <button id="debrief-close" class="hidden">RETURN TO GAMEPLAY</button>
+      </div>
+    </div>
+    <div id="ending-screen" class="hidden">
+      <video id="ending-video" playsinline preload="auto"></video>
+      <div id="credits-screen" class="hidden">
+        <div class="credits-roll" id="credits-roll">
+          <h2>Jonathan Christmas</h2>
+          <div class="credits-sub">a man of mirth</div>
+          <div class="credit-line"><span class="credit-role">Starring</span><br>Jonathan Christmas</div>
+          <div class="credit-line"><span class="credit-role">The North Pole</span><br>Workshop &amp; Air Service</div>
+          <div class="credit-line"><span class="credit-role">Music</span><br>This Generous Man · Man of Mirth</div>
+          <div class="credit-line"><span class="credit-role">Flight Crew</span><br>Birds, Boosts &amp; a Very Large Satellite</div>
+          <div class="credit-line"><span class="credit-role">Thanks for flying</span><br>Merry Christmas!</div>
+          <div class="credits-end">THE END</div>
+        </div>
+        <button id="credits-return" class="hidden">RETURN TO MENU</button>
       </div>
     </div>
     <div id="game-fade"></div>
@@ -268,11 +454,22 @@
     !!(window.process && window.process.versions && window.process.versions.electron);
   const canvas = $('game'), ctx = canvas.getContext('2d');
   const W = canvas.width, H = canvas.height, GROUND = 400; // top of the ground band (everything stands on this line)
+  const SCENE_FADE_MS = 380, SCENE_FADE_SECONDS = SCENE_FADE_MS / 1000;
+  // Optional slow-motion debug mode, e.g. ?slow=10 for 10x slower animation and movement.
+  const SLOW_FACTOR = (() => {
+    const raw = new URLSearchParams(location.search).get('slow');
+    const n = Number(raw);
+    return raw != null && Number.isFinite(n) && n > 0 ? Math.min(60, Math.max(1, n)) : 1;
+  })();
   // Altitude scale: the character is ~78 px tall on the canvas, assumed to be 1.8 m.
   const SANTA_HEIGHT_PX = 78, SANTA_HEIGHT_M = 1.8;
   const METRES_PER_PX = SANTA_HEIGHT_M / SANTA_HEIGHT_PX;
-  let santa, active = false, gameStarted = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, upsideDown = false, tilt = 0, vx = 0;
-  let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [];
+  const PLAYER_DRAW_HEIGHT = 86;
+  const JUMP_PEAK_HEIGHT = 11 * 11 / (2 * 0.7); // px, matches hubJump's v0=11 and gravity 0.7
+  // Pixels per frame to km/h (60 frames/s, 3.6 m/s -> km/h).
+  const SPEED_KMH_PER_PX_PER_FRAME = 60 * METRES_PER_PX * 3.6;
+  let santa, active = false, gameStarted = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, flightApexed = false, burnUp = false, burnUpTimer = 0, tilt = 0, vx = 0;
+  let cameraY = 0, cameraX = 0, maxAltitude = 0, lastTime = 0, particles = [], crocParticles = [], crocEmitAcc = 0;
   // ---- Levels, scenes and the hub character ----
   const LEVELS = [
     { id:'snow',  name:'Snow',  storm:false },
@@ -282,18 +479,57 @@
   let dialogueData = null;
   let scene = 'flight';       // flight | intro | hub | launcher | shop | sleigh
   let transitioning = false;
-  const player = { x: W/2, facing: 1, walking: false, jumpH: 0, jumpV: 0, airborne: false };
+  const player = { x: W/2, facing: 1, walking: false, jumpH: 0, jumpV: 0, airborne: false, jumpStart: 0 };
   const PLATFORM_X = 545;
   const SHOP_DOOR_LEFT = 106, SHOP_DOOR_RIGHT = 142; // the drawn shop door
   const SHOP_EXIT_X = 100; // right edge of the interior door
+  const SHOP_COUNTER_LEFT = 488, SHOP_COUNTER_RIGHT = 684; // shopkeeper's counter top edges
+  const SHOP_OWNER_X = 588; // shopkeeper and hanging sign centre
   // Shared launcher layout in the 960x540 grid. Both the focus view and the
   // hub draw this same assembly, just at different scales.
   const GRID = { ground: 438, walkY: 330, walkL: 150, walkR: 560, gapL: 440, gapR: 500,
     stairW: 22, stairH: 18, stairN: 6, plinthL: 150, plinthR: 560 };
   const TANK_DX = 130; // pressure tank sits right of the centred piston
   const HUB_K = 0.55;
-  const HUB_OX = 341.5;
   const HUB_OY = GROUND - GRID.ground * HUB_K;
+  // One continuous world shared by flight, hub, launcher and sleigh area.
+  // World px match hub canvas pixels; each location is a 720px-wide span and
+  // the launcher sits in the middle span, where Jonathan launches.
+  const WORLD = {
+    originX: 0,
+    hubSpan: [0, W],
+    launcherSpan: [W, W * 2],
+    launcherX: W * 1.5, // launcher centre / Jonathan's launch worldX
+    sleighSpan: [W * 2, W * 3],
+    landingMargin: 180, // landing this far either side of centre leaves the launcher
+  };
+  const currentWorldX = () => WORLD.launcherX + cameraX;
+  const flightWorldToScreen = wx => santa.x + (wx - currentWorldX());
+  // Endless snowy wilderness outside the three main areas: deterministic props
+  // so the same tree/lamp stays put as the camera moves.
+  const WILD_PROP_SPACING = 165;
+  let wildLanding = null; // { worldX, towardBase, cameraLeft }
+  const wildTreeBirds = new Map(); // prop index -> perched bird state
+  function hash01(n) {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+  const WILD_PROP_HEIGHT = 160; // lamp height; trees have their own taller base below
+  const WILD_TREE_HEIGHT = 260; // tall enough for birds perched at Jonathan's jump peak
+  const TREE_BIRD_SIZE = 26;
+  // The three snow lines drawn in drawTreeProp, in its 60x100 tree space.
+  const TREE_SNOW_LINES = [
+    { x0:12, y0:34, cx:30, cy:40, x1:48, y1:34 },
+    { x0:8,  y0:60, cx:30, cy:67, x1:52, y1:60 },
+    { x0:4,  y0:84, cx:30, cy:92, x1:56, y1:84 }
+  ];
+  function wildPropAt(i) {
+    return {
+      wx: i * WILD_PROP_SPACING + hash01(i * 1.7) * 70,
+      kind: hash01(i * 3.3) < 0.82 ? 'tree' : 'lamp'
+    };
+  }
+  const inMainWorld = wx => wx >= WORLD.hubSpan[0] && wx <= WORLD.sleighSpan[1];
   // Sleigh area: the launcher's right-hand stairs sit at the left of the screen.
   // Sleigh area: the tank's right end sits ~20px in, so part of the tank and
   // the launcher's right-hand stairs show at the same scale as the hub.
@@ -330,7 +566,52 @@
   const isStormLevel = () => LEVELS[levelIndex].storm;
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
   let powerLevel = 0;
-  let boostTimeout = 0, flightBoost = 0;
+  let flightBoost = 0;
+  let maxBoostUntil = 0;
+  const MAX_BOOST_POPUP_SECONDS = 2; // how long "MAX BOOST!" dances
+  const GIANT_SATELLITE_ALTITUDE_M = 1000000;
+  const GIANT_SATELLITE_SECONDS = 10;
+  const GIANT_SATELLITE_SIZE = 280;
+  const ENDING_VIDEOS = ['video/jc-saves-iss.mp4', 'video/jc-leaving-iss.mp4'];
+  let endingSatellite = null, endingSequence = false;
+  const BOOST_DRAIN_PER_SECOND = 25; // boost % drained per second
+  const BOOST_THRUST = 0.06; // extra upward acceleration per frame while boost is active
+  const PUDDING_BOOST = 25; // temporary boost % added by a pudding
+  let flightSeconds = 0, nextBirdTire = 10, activeBirds = 0;
+  let nextBirdDeath = 0, birdDeathStarted = false;
+  const BIRD_FLY_SECONDS = 10; // birds fly this long before any start tiring
+  const BIRD_TIRE_MIN = 0.1, BIRD_TIRE_MAX = 2; // seconds between birds tiring
+  const BIRD_GRAVITY_OFFSET = 0.10; // gravity removed per 10 active birds
+  const BIRD_DEATH_ALTITUDE_M = 12000;
+  const BIRD_DEATH_MIN = 0.1, BIRD_DEATH_MAX = 0.3; // seconds between birds dying
+  const BIRD_DEATH_FADE_SECONDS = 0.3; // greyscale fade before removal
+  // Commercial airliners: huge tethered lift, engines cut out after a base time
+  // plus an offset per additional plane already attached.
+  const AIRLINER_THRUST = 0.45; // upward acceleration per active plane per frame
+  const AIRLINER_ENGINE_SECONDS = 7; // engines run this long before cutting out
+  const AIRLINER_ENGINE_OFFSET = 2.5; // extra seconds per other attached plane
+  const AIRLINER_MIN_ALTITUDE_M = 8000;
+  const AIRLINER_MAX_ALTITUDE_M = 12000;
+  const AIRLINER_SPAWN_CHANCE = 0.35; // chance per spawn while in the altitude band
+  const AIRLINER_FALL_DISTANCE = 190;
+  // Airliners approach Jonathan at a fixed relative speed instead of inheriting
+  // their launch-time speed, so huge climbs don't make them whip past.
+  const AIRLINER_CLOSE_SPEED = 1.8; // px per frame downward on screen
+  const AIRLINER_RESPAWN_FRAMES = 150; // guaranteed gap between solo airliners in the band
+  // Space collectibles: rockets are stronger than airliners; satellites add lots of stamina.
+  const ROCKET_THRUST = 0.75; // upward acceleration per active rocket per frame (airliner = 0.45)
+  const ROCKET_ENGINE_SECONDS = 8;
+  const ROCKET_ENGINE_OFFSET = 2; // extra seconds per other attached rocket
+  const SATELLITE_STAMINA_BONUS = 100; // percentage points per satellite
+  const SATELLITE_SIDEWAYS_START_M = 160000; // sideways satellites begin here
+  const SATELLITE_SIDEWAYS_FULL_M = 200000; // vertical satellites stop; sideways at full share
+  const METEOR_STAMINA_HIT = 0.15; // fraction of max stamina lost on a meteor hit
+  const METEOR_KNOCKBACK = 6; // downward velocity applied on hit
+  const METEOR_POWERED_MIN_KMH = 1; // keep this much upward speed while airliners/rockets run
+  const BURN_UP_SPEED_KMH = 2000; // falling at or above this speed starts burn-up
+  const BURN_UP_SECONDS = 10; // time from ignition to the end of the flight
+  const BIRD_FALL_DISTANCE = 80; // px a tired bird falls under gravity before resting
+  const BIRD_REST_OFFSET = 72; // px behind Jonathan (below his head) where tired birds converge
 
   function newDrop(anywhere) {
     return {
@@ -344,6 +625,57 @@
     x:Math.random()*W, y:Math.random()*500, scale:.45+Math.random()*.8,
     threshold: Math.random()
   }));
+  const stars = Array.from({length:140}, () => ({
+    x: Math.random()*W, y: Math.random()*(H*0.85),
+    r: .5 + Math.random()*1.5, phase: Math.random()*Math.PI*2
+  }));
+  // Space dust: sparse motes that stream past in space so vertical motion still
+  // reads when there are no clouds or ground on screen.
+  const SPACE_DUST_START_M = 20000;
+  const SPACE_DUST_FULL_M = 24000;
+  const spaceDust = Array.from({length:36}, () => ({
+    x: Math.random()*W, y: Math.random()*H,
+    r: 0.7 + Math.random()*1.5,
+    depth: 0.55 + Math.random()*0.85,
+    alpha: 0.22 + Math.random()*0.5,
+    phase: Math.random()*Math.PI*2
+  }));
+  function spaceDustAlpha(altM) {
+    return Math.max(0, Math.min(1, (altM - SPACE_DUST_START_M) / (SPACE_DUST_FULL_M - SPACE_DUST_START_M)));
+  }
+  function updateSpaceDust(dt) {
+    for (const d of spaceDust) {
+      d.x -= santa.vx * d.depth * dt;
+      d.y -= santa.vy * d.depth * dt;
+      if (d.x < -12) d.x += W + 24; else if (d.x > W + 12) d.x -= W + 24;
+      if (d.y < -12) d.y += H + 24; else if (d.y > H + 12) d.y -= H + 24;
+    }
+  }
+  function drawSpaceDust(altM) {
+    const fade = spaceDustAlpha(altM);
+    if (fade <= 0) return;
+    const time = performance.now() / 1000;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const d of spaceDust) {
+      const twinkle = 0.65 + 0.35 * Math.sin(time * (1.2 + d.depth) + d.phase);
+      const a = fade * d.alpha * twinkle;
+      if (a <= 0.01) continue;
+      const sx = -santa.vx * d.depth;
+      const sy = -santa.vy * d.depth;
+      if (Math.hypot(sx, sy) > 1) {
+        ctx.strokeStyle = `rgba(214, 232, 255, ${a * 0.6})`;
+        ctx.lineWidth = Math.max(0.7, d.r * 0.8);
+        ctx.beginPath();
+        ctx.moveTo(d.x - sx * 1.4, d.y - sy * 1.4);
+        ctx.lineTo(d.x, d.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(236, 246, 255, ${a})`;
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   const rain = Array.from({length:320}, () => newDrop(true));
   let flash = 0, bolt = null, boltTimer = 40;
 
@@ -426,8 +758,9 @@
   }
 
   function reset(startY = GROUND-32, startX = W/2) {
-    santa = {x:startX, y:startY, vy:0, vx:0, fuel:100};
-    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; tilt=0; upsideDown=false;
+    satelliteStaminaBonus = 0;
+    santa = {x:startX, y:startY, vy:0, vx:0, fuel: staminaMax()};
+    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; crocParticles=[]; crocEmitAcc=0; tilt=0; flightApexed=false; burnUp=false; burnUpTimer=0;
     updateHud();
   }
   function powerColor(p) {
@@ -448,13 +781,20 @@
     const flying = scene === 'flight';
     const mounted = scene === 'launcher' && aiming;
     $('hud').style.display = (flying || mounted) ? 'flex' : 'none';
-    // Altitude reads the pad height in the launcher, the flown height in flight.
-    const altPx = flying ? maxAltitude : mounted ? Math.max(0, (GROUND - 32) - launcherPlatform().y) : 0;
-    $('alt').textContent = `ALTITUDE ${Math.round(altPx * METRES_PER_PX)}m`;
+    // Altitude always shows the current height (it drops again while falling).
+    const altPx = flying
+      ? Math.max(0, GROUND - 32 - santa.y)
+      : mounted ? Math.max(0, (GROUND - 32) - launcherPlatform().y) : 0;
+    const dirArrow = flying ? (santa.vy > 0 ? '▼' : '▲') : '•';
+    $('alt').textContent = `ALTITUDE ${dirArrow} ${Math.round(altPx * METRES_PER_PX)}m`;
+    // Current speed in km/h (60 frames per second, 3.6 m/s -> km/h).
+    const speedKmh = flying ? currentSpeedKmh() : 0;
+    $('speed').textContent = `SPEED ${dirArrow} ${Math.round(speedKmh)} km/h`;
     $('fuel-value').textContent = Math.round(santa.fuel);
     $('fuel-value').style.color = powerColor(1 - santa.fuel / 100); // green full, red empty
-    // One launch-boost readout: live power while mounted, captured boost in flight.
-    const pct = Math.max(0, Math.min(100, Math.round(flying ? flightBoost : powerLevel)));
+    // One launch-boost readout: live power (plus furnace offset) while mounted,
+    // captured boost in flight.
+    const pct = Math.max(0, Math.round(flying ? flightBoost : powerLevel + furnaceBoost));
     $('boost-value').textContent = String(pct);
     $('boost-value').style.color = powerColor(pct / 100);
   }
@@ -464,28 +804,203 @@
     ctx.arc(19,0,13,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
   const flightSprite = new Image();
-  flightSprite.src = 'sprites/jc-main.webp';
+  flightSprite.src = 'sprites/jc-fly-5.png';
+  const FLY_SHEET = { cols: 4, rows: 4, frames: 16, ms: 60 };
+  const FLY_CELL_HEIGHT = 83; // preserves the old flight sprite's visible height (~74px)
+  // Fiery meteor-style aura and trail while Jonathan is burning up.
+  function drawSantaBurn() {
+    if (!burnUp) return;
+    const x = santa.x, y = santa.y + cameraY;
+    const time = performance.now() / 1000;
+    const flicker = 0.82 + 0.18 * Math.sin(time * 20);
+    const trail = 120 * flicker;
+    ctx.save();
+    ctx.translate(x, y);
+    const grad = ctx.createLinearGradient(0, 24, 0, -trail);
+    grad.addColorStop(0, 'rgba(255, 232, 120, 0.95)');
+    grad.addColorStop(0.45, 'rgba(255, 140, 40, 0.55)');
+    grad.addColorStop(1, 'rgba(255, 120, 30, 0)');
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 18;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 24);
+    ctx.quadraticCurveTo(Math.sin(time * 16) * 10, -trail * 0.55, Math.sin(time * 12) * 5, -trail);
+    ctx.stroke();
+    const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 78);
+    glow.addColorStop(0, 'rgba(255, 220, 120, 0.85)');
+    glow.addColorStop(0.45, 'rgba(255, 120, 40, 0.5)');
+    glow.addColorStop(1, 'rgba(255, 80, 20, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, 78, 0, Math.PI * 2); ctx.fill();
+    // Flip the whole flame with Jonathan after the apex, keeping it trailing
+    // upwards behind a descent.
+    ctx.restore();
+  }
+  // Croc vapour: soft puffs and short motion blurs peeling off his white shoes
+  // in flight, trailing opposite to his motion.
+  function santaCrocPoints() {
+    const cos = Math.cos(tilt), sin = Math.sin(tilt);
+    return [[-10, 28], [7, 28]].map(([dx, dy]) => ({
+      x: santa.x + dx * cos - dy * sin,
+      y: santa.y + cameraY + dx * sin + dy * cos
+    }));
+  }
+  function updateCrocParticles(dt) {
+    for (let i = crocParticles.length - 1; i >= 0; i--) {
+      const p = crocParticles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= Math.pow(p.drag, dt);
+      p.vy *= Math.pow(p.drag, dt);
+      p.life -= dt;
+      if (p.life <= 0) crocParticles.splice(i, 1);
+    }
+    if (!active || endingSequence) return;
+    const speed = Math.hypot(santa.vx, santa.vy);
+    crocEmitAcc += dt * (0.35 + Math.min(0.85, speed * 0.06));
+    const feet = santaCrocPoints();
+    while (crocEmitAcc >= 1) {
+      crocEmitAcc -= 1;
+      const foot = feet[Math.random() < 0.5 ? 0 : 1];
+      const r = 2.0 + Math.random() * 2.2;
+      const life = 16 + Math.random() * 12;
+      crocParticles.push({
+        x: foot.x + (Math.random() - 0.5) * 5,
+        y: foot.y + (Math.random() - 0.5) * 2.5,
+        vx: -santa.vx * (0.55 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.7,
+        vy: -santa.vy * (0.55 + Math.random() * 0.25) + (Math.random() - 0.5) * 0.6 + 0.35,
+        drag: 0.93 + Math.random() * 0.04,
+        r, grow: 0.8 + Math.random() * 0.8,
+        life, maxLife: life,
+        alpha: 0.26 + Math.random() * 0.16,
+        color: Math.random() < 0.5 ? '#eaf4ff' : '#ffffff'
+      });
+    }
+  }
+  function drawCrocParticles() {
+    if (!crocParticles.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const p of crocParticles) {
+      const u = Math.max(0, p.life / p.maxLife);
+      const r = p.r + (1 - u) * p.grow;
+      const a = p.alpha * u * u;
+      if (a <= 0.005) continue;
+      // Short motion blur behind the puff.
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = a * 0.45;
+      ctx.lineWidth = Math.max(0.8, r * 0.65);
+      ctx.beginPath();
+      ctx.moveTo(p.x - p.vx * 1.6, p.y - p.vy * 1.6);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      // Soft outer puff + brighter core.
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = a * 0.55;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.65, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.globalAlpha = a;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.75, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
   function drawSanta(x,y) {
     if(!flightSprite.complete || !flightSprite.naturalWidth) return;
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
-    if (upsideDown) ctx.scale(1,-1);
-    // Scale to the calibrated character height, with his feet at the anchor.
-    const h = SANTA_HEIGHT_PX;
-    const w = h * flightSprite.naturalWidth / flightSprite.naturalHeight;
-    ctx.drawImage(flightSprite, -w/2, 30 - h, w, h);
+    // Play the 4x4 flight sheet, with his feet near the anchor.
+    const fw = flightSprite.naturalWidth / FLY_SHEET.cols;
+    const fh = flightSprite.naturalHeight / FLY_SHEET.rows;
+    const f = Math.floor(performance.now() / (FLY_SHEET.ms * SLOW_FACTOR)) % FLY_SHEET.frames;
+    const sx = (f % FLY_SHEET.cols) * fw;
+    const sy = Math.floor(f / FLY_SHEET.cols) * fh;
+    const h = FLY_CELL_HEIGHT;
+    const w = h * fw / fh;
+    ctx.drawImage(flightSprite, sx, sy, fw, fh, -w/2, 30 - h, w, h);
+    ctx.restore();
+  }
+  function cloudDensityAt(altM) {
+    if (altM >= 20000) return 0;
+    if (altM <= 10000) {
+      const base = isStormLevel() ? 0.35 : 0.55;
+      return base + (1 - base) * (altM / 10000);
+    }
+    return 1 - (altM - 10000) / 10000;
+  }
+  function lerpRgb(a, b, t) {
+    return `rgb(${Math.round(a[0] + (b[0] - a[0]) * t)}, ${Math.round(a[1] + (b[1] - a[1]) * t)}, ${Math.round(a[2] + (b[2] - a[2]) * t)})`;
+  }
+  function drawStars(altM) {
+    const alpha = Math.max(0, Math.min(1, (altM - 22000) / 1500));
+    if (alpha <= 0) return;
+    const time = performance.now() / 1000;
+    ctx.save();
+    ctx.fillStyle = '#ffffff';
+    for (const star of stars) {
+      const twinkle = 0.55 + 0.45 * Math.sin(time * 2 + star.phase);
+      ctx.globalAlpha = alpha * Math.max(0, twinkle);
+      ctx.beginPath(); ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawAuroras(altM) {
+    if (altM < 100000 || altM > 500000) return;
+    const time = performance.now() / 1000;
+    const ribbons = [
+      { rgb: '61, 220, 132', base: H - 170, amp: 20, h: 110, speed: 0.35 },
+      { rgb: '79, 209, 197', base: H - 195, amp: 26, h: 130, speed: -0.28 },
+      { rgb: '168, 85, 247', base: H - 160, amp: 16, h: 100, speed: 0.22 }
+    ];
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ribbons.forEach((ribbon, k) => {
+      const phase = time * ribbon.speed + k * 2.1;
+      const top = [];
+      for (let x = -20; x <= W + 20; x += 20) {
+        const y = ribbon.base + Math.sin(x * 0.011 + phase) * ribbon.amp
+          + Math.sin(x * 0.027 - phase * 1.4 + k) * 10;
+        top.push([x, y]);
+      }
+      ctx.beginPath();
+      top.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      for (let i = top.length - 1; i >= 0; i--) {
+        const [x, y] = top[i];
+        const h = ribbon.h + Math.sin(x * 0.018 + phase * 1.3) * 32;
+        ctx.lineTo(x, y + h);
+      }
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, ribbon.base - ribbon.amp, 0, ribbon.base + ribbon.h + 40);
+      grad.addColorStop(0, `rgba(${ribbon.rgb}, 0)`);
+      grad.addColorStop(0.18, `rgba(${ribbon.rgb}, 0.30)`);
+      grad.addColorStop(0.55, `rgba(${ribbon.rgb}, 0.16)`);
+      grad.addColorStop(1, `rgba(${ribbon.rgb}, 0)`);
+      ctx.fillStyle = grad;
+      ctx.fill();
+      ctx.beginPath();
+      top.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.strokeStyle = `rgba(${ribbon.rgb}, 0.55)`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
     ctx.restore();
   }
   function drawSkyAndClouds() {
     const level = stormIntensity();
+    const altM = scene === 'flight' ? currentAltitudeMetres() : 0;
+    const cloudDensity = cloudDensityAt(altM);
+    const darken = Math.max(0, Math.min(1, (altM - 15000) / 7000));
     if (isStormLevel()) {
+      const mid = [10 + level*10, 16 + level*12, 32 + level*18];
       const sky = ctx.createLinearGradient(0,0,0,H);
-      sky.addColorStop(0,'#02040a');
-      sky.addColorStop(.6,`rgb(${Math.round(10+level*10)},${Math.round(16+level*12)},${Math.round(32+level*18)})`);
-      sky.addColorStop(1,'#1b2740');
+      sky.addColorStop(0, lerpRgb([2,4,10], [1,3,8], darken));
+      sky.addColorStop(.6, lerpRgb(mid, [2,5,14], darken));
+      sky.addColorStop(1, lerpRgb([27,39,64], [4,10,22], darken));
       ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+      drawStars(altM);
+      drawAuroras(altM);
       const cloudColor = flash > .05 ? '#8794b8' : '#262f47';
       clouds.forEach(o => {
-        if (o.threshold > level) return;
+        if (cloudDensity <= 0 || o.threshold > cloudDensity) return;
         drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale,cloudColor);
       });
       if (bolt && flash > 0) {
@@ -498,15 +1013,18 @@
       }
     } else {
       const sky = ctx.createLinearGradient(0,0,0,H);
-      sky.addColorStop(0,'#1c2c4a');
-      sky.addColorStop(.55,'#4f6f95');
-      sky.addColorStop(1,'#c9dcee');
+      sky.addColorStop(0, lerpRgb([28,44,74], [2,4,12], darken));
+      sky.addColorStop(.55, lerpRgb([79,111,149], [4,10,24], darken));
+      sky.addColorStop(1, lerpRgb([201,220,238], [7,18,36], darken));
       ctx.fillStyle=sky; ctx.fillRect(0,0,W,H);
+      drawStars(altM);
+      drawAuroras(altM);
       clouds.forEach(o => {
-        if (o.threshold > .55) return;
+        if (cloudDensity <= 0 || o.threshold > cloudDensity) return;
         drawCloud(((o.x-cameraX*.5)%W+W)%W,(o.y+cameraY*.28)%500,o.scale,'#eaf2fb');
       });
     }
+    drawSpaceDust(altM);
   }
   // Smooth rolling snow band, matching the tutorial screen's hills, scrolling left.
   function drawSnowBand(baseY, amp, fill, scroll) {
@@ -531,19 +1049,23 @@
     const groundScreenY=GROUND+cameraY;
     const storm = isStormLevel();
     // Hills sit behind the ground line, tall enough to show above it.
-    drawSnowBand(groundScreenY - 26, 16, storm ? '#1b2a20' : '#9db8de', cameraX * .6);
-    drawSnowBand(groundScreenY - 10, 10, storm ? '#0e1712' : '#f4f8ff', cameraX);
+    drawSnowBand(groundScreenY - 26, 16, storm ? '#33445f' : '#9db8de', cameraX * .6);
+    drawSnowBand(groundScreenY - 10, 10, storm ? '#aebfd8' : '#f4f8ff', cameraX);
     // Flat ground: the white line at its top is the standing surface.
-    ctx.fillStyle = storm ? '#13251a' : '#dfe9f6';
+    ctx.fillStyle = storm ? '#2a3a54' : '#dfe9f6';
     ctx.fillRect(0, groundScreenY, W, H + 600);
-    ctx.fillStyle = storm ? '#2a3f31' : '#ffffff';
+    ctx.fillStyle = storm ? '#e6eef8' : '#ffffff';
     ctx.fillRect(0, groundScreenY, W, 3);
   }
   function drawWeatherFront() {
     const level = stormIntensity();
+    const altM = scene === 'flight' ? currentAltitudeMetres() : 0;
+    // Weather fades out between 15000 m and 20000 m so the stars read clearly.
+    const weatherFade = Math.max(0, Math.min(1, (20000 - altM) / 5000));
     if (isStormLevel()) {
+      if (weatherFade <= 0) return;
       ctx.save();
-      ctx.strokeStyle='#a9c4e8'; ctx.lineWidth=1.4; ctx.globalAlpha=.35;
+      ctx.strokeStyle='#a9c4e8'; ctx.lineWidth=1.4; ctx.globalAlpha=.35 * weatherFade;
       ctx.beginPath();
       const drops = Math.round(180 + level*140);
       for (let i=0;i<drops;i++) {
@@ -553,17 +1075,18 @@
       }
       ctx.stroke(); ctx.restore();
       if (flash > 0) {
-        ctx.fillStyle = `rgba(190,215,255,${flash*.3})`;
+        ctx.fillStyle = `rgba(190,215,255,${flash*.3*weatherFade})`;
         ctx.fillRect(0,0,W,H);
       }
     } else {
+      if (weatherFade <= 0) return;
       ctx.save();
       ctx.fillStyle = '#ffffff';
       for (const flake of snowFlakes) {
         // Parallax in world space so the snow doesn't ride along with the player.
         const fx = ((flake.x - cameraX*.45) % W + W) % W;
         const fy = ((flake.y + cameraY*.6) % H + H) % H;
-        ctx.globalAlpha = .5 + flake.r*.15;
+        ctx.globalAlpha = (.5 + flake.r*.15) * weatherFade;
         ctx.beginPath(); ctx.arc(fx, fy, flake.r, 0, Math.PI*2); ctx.fill();
       }
       ctx.restore();
@@ -576,12 +1099,1122 @@
     ctx.fillStyle=vig; ctx.fillRect(0,0,W,H);
   }
 
+  // ---- collectibles --------------------------------------------------------
+  const PAPER_TYPES = ['paper-card', 'paper-hymn', 'paper-plane', 'paper-kite'];
+  const BIRD_TYPES = ['bird-robin', 'bird-owl', 'bird-goose', 'bird-turkey', 'bird-partridge'];
+  // One bird type per upgrade; all four together restore the old 30% bird spawn chance.
+  const BIRD_UPGRADES = [
+    { id: 'worm',  type: 'bird-robin' },
+    { id: 'grass', type: 'bird-goose' },
+    { id: 'clover', type: 'bird-turkey' },
+    { id: 'mouse', type: 'bird-owl' }
+  ];
+  const AIRLINER_TYPE = 'airliner';
+  const ROCKET_TYPE = 'rocket';
+  const SATELLITE_TYPE = 'satellite';
+  const SPACE_COLLECTIBLE_TYPES = [ROCKET_TYPE, SATELLITE_TYPE];
+  const COLLECTIBLE_TYPES = [...PAPER_TYPES, 'pudding', ...BIRD_TYPES, AIRLINER_TYPE, ...SPACE_COLLECTIBLE_TYPES];
+  const COLLECTIBLE_LABELS = {
+    'paper-card': 'CARD', 'paper-hymn': 'HYMN', 'paper-plane': 'PLANE', 'paper-kite': 'KITE',
+    pudding: 'PUDDING', 'bird-robin': 'ROBIN', 'bird-owl': 'OWL', 'bird-goose': 'GOOSE', 'bird-turkey': 'TURKEY',
+    'bird-partridge': 'PARTRIDGE',
+    airliner: 'AIRLINER', rocket: 'ROCKET', satellite: 'SATELLITE'
+  };
+  const COLLECTIBLE_NAMES = {
+    'paper-card': 'Paper Card', 'paper-hymn': 'Paper Hymn', 'paper-plane': 'Paper Plane', 'paper-kite': 'Paper Kite',
+    pudding: 'Pudding', 'bird-robin': 'Robin', 'bird-owl': 'Owl', 'bird-goose': 'Goose', 'bird-turkey': 'Turkey',
+    'bird-partridge': 'Partridge',
+    airliner: 'Airliner', rocket: 'Rocket', satellite: 'Satellite'
+  };
+  const COLLECTIBLE_FRAMES = 4;
+  const COLLECTIBLE_SIZE = 32 * 1.25;
+  const AIRLINER_SCALE = 4.5; // about 4-5x the other collectibles
+  const SPACE_COLLECTIBLE_SCALE = 1.8;
+  const collectibleSize = type => COLLECTIBLE_SIZE * (
+    type === AIRLINER_TYPE || type === ROCKET_TYPE ? AIRLINER_SCALE
+      : type === SATELLITE_TYPE ? SPACE_COLLECTIBLE_SCALE : 1
+  );
+  const COLLECTIBLE_SIDEWAYS_SPEED = {
+    'paper-card': 0.25, 'paper-hymn': 0.35, 'paper-plane': 1.1, 'paper-kite': 0.7,
+    pudding: 0.2,
+    'bird-robin': 0.95, 'bird-owl': 0.65, 'bird-goose': 1.0, 'bird-turkey': 0.75, 'bird-partridge': 0.85,
+    airliner: 0.9, rocket: 1.1, satellite: 0.8
+  };
+  const collectibleImages = {};
+  for (const t of COLLECTIBLE_TYPES) {
+    collectibleImages[t] = [];
+    for (let f = 1; f <= COLLECTIBLE_FRAMES; f++) {
+      const img = new Image();
+      img.src = `sprites/collectibles/${t}-${f}.png`;
+      collectibleImages[t].push(img);
+    }
+  }
+  const collectibles = [];
+  const toasts = [];
+  const flock = [];
+  const airliners = []; // attached airliners for the current flight
+  const storedAirliners = []; // owned airliners, parked in a pile under the launcher
+  const storedRockets = []; // owned rockets, parked under the launcher
+  const storedSatellites = []; // owned satellites, parked under the launcher
+  const rockets = []; // attached rockets for the current flight
+  const satellites = []; // attached satellites for the current flight
+  const meteorites = []; // burning / normal meteors (hazards, not collectibles)
+  const emptyPaperCounts = () => ({ 'paper-card': 0, 'paper-hymn': 0, 'paper-plane': 0, 'paper-kite': 0 });
+  const emptyTypeCounts = () => Object.fromEntries(COLLECTIBLE_TYPES.map(t => [t, 0]));
+  const totalStats = { birds: 0, puddings: 0, paper: emptyPaperCounts() };
+  const records = { bestAltitude: 0, bestFlightTime: 0 };
+  let flightStats = { birds: 0, puddings: 0, paper: emptyPaperCounts(), types: emptyTypeCounts(), altitude: 0, seconds: 0,
+    newAltitudeRecord: false, newFlightTimeRecord: false };
+  let debriefOpen = false, debriefReady = false, debriefDest = null, debriefRAF = 0;
+  // ---- Shop economy, upgrades and birds -----------------------------------
+  // Base paper values; the daily price fluctuates by ±1 between flights.
+  const PAPER_BASE_PRICES = { 'paper-card': 5, 'paper-hymn': 6, 'paper-plane': 4, 'paper-kite': 7 };
+  let paperPrices = { ...PAPER_BASE_PRICES };
+  let cash = 0;
+  const shopBirds = [];     // birds released by Bird brain, roaming both shop rooms
+  const shopEggs = [];      // { type, room, x } waiting on the shop floor to be collected
+  const launcherEggs = [];  // { type, flightsLeft } collected eggs waiting to hatch
+  let shopNotice = '', shopNoticeUntil = 0;
+  let sellModalOpen = false, sellRAF = 0, shopChatThisVisit = false;
+  const SELL_GREETINGS = [
+    'Any paper for me this time?',
+    'I need some paper!',
+    'Can I buy some paper off you?',
+    'Got any paper to spare?'
+  ];
+  function rollPaperPrices() {
+    for (const type of PAPER_TYPES) {
+      const base = PAPER_BASE_PRICES[type];
+      const delta = Math.floor(Math.random() * 3) - 1; // -1, 0 or +1
+      paperPrices[type] = Math.max(1, base + delta);
+    }
+  }
+  const paperBank = []; // paper item types waiting to be burned as boost fuel
+  const furnaceItems = []; // paper items currently flying into the furnace
+  let furnaceBoost = 0; // boost percentage added by paper already in the furnace
+  let satelliteStaminaBonus = 0; // per-flight stamina capacity added by satellites
+  const staminaMax = () => 100 * (1 + totalStats.birds * 0.05) + satelliteStaminaBonus;
+  let collectSpawnTimer = 30, airlinerSpawnCooldown = 0, spaceSpawnTimer = 0, meteorSpawnTimer = 0;
+  // Collectibles fly upwards slightly slower than Jonathan at the moment they
+  // spawn, so they stay visible and catchable even at high speed.
+  const COLLECTIBLE_MIN_GAP = 1.25; // px/frame slower than Jonathan
+  const COLLECTIBLE_MAX_GAP = 3.5; // px/frame slower than Jonathan
+  const COLLECTIBLE_MIN_UP_SPEED = 0.5; // px/frame
+  function collectibleSpeedAtSpawn() {
+    const santaUp = Math.max(0, -santa.vy);
+    // Aim for ~15% slower, keeping the relative speed within a sensible band.
+    const gap = Math.min(COLLECTIBLE_MAX_GAP, Math.max(COLLECTIBLE_MIN_GAP, santaUp * 0.15));
+    return Math.max(COLLECTIBLE_MIN_UP_SPEED, santaUp - gap);
+  }
+
+  function toast(text, color, x = santa.x, y = santa.y + cameraY - 60) {
+    toasts.push({ text, color, life: 1.1, x, y });
+  }
+  function currentAltitudeMetres() {
+    return Math.max(0, GROUND - 32 - santa.y) * METRES_PER_PX;
+  }
+  function currentSpeedKmh() {
+    return Math.hypot(santa.vx, santa.vy) * SPEED_KMH_PER_PX_PER_FRAME;
+  }
+  function inAirlinerAltitude() {
+    const m = currentAltitudeMetres();
+    return m >= AIRLINER_MIN_ALTITUDE_M && m <= AIRLINER_MAX_ALTITUDE_M;
+  }
+  function pickCollectibleType() {
+    // The commercial airliner only appears between 8000 and 12000 metres.
+    if (inAirlinerAltitude() && Math.random() < AIRLINER_SPAWN_CHANCE) return AIRLINER_TYPE;
+    const r = Math.random();
+    if (r < 0.55) return PAPER_TYPES[Math.floor(Math.random() * PAPER_TYPES.length)];
+    if (r < 0.85) {
+      // Each owned bird upgrade owns one quarter of the 30% bird band.
+      const slot = Math.min(BIRD_UPGRADES.length - 1,
+        Math.floor((r - 0.55) / 0.30 * BIRD_UPGRADES.length));
+      return hasUpgrade(BIRD_UPGRADES[slot].id) ? BIRD_UPGRADES[slot].type : null;
+    }
+    return 'pudding';
+  }
+  function spawnCollectible(forcedType) {
+    const type = forcedType || pickCollectibleType();
+    if (!type) return;
+    const size = collectibleSize(type);
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const vx = dir * COLLECTIBLE_SIDEWAYS_SPEED[type];
+    // Spawn above the top edge of the canvas, in world coordinates.
+    // The horizontal slot leaves room for the sideways drift while it enters.
+    const screenX = type === AIRLINER_TYPE
+      ? size / 2 + 10 + Math.random() * Math.max(1, W - size - 20)
+      : dir > 0
+        ? 40 + Math.random() * (W - 160)
+        : 120 + Math.random() * (W - 160);
+    // Airliners start close enough to the top edge that they are visible early.
+    const screenY = type === AIRLINER_TYPE
+      ? -size * 0.3
+      : -size / 2 - Math.random() * 40;
+    collectibles.push({
+      type,
+      wx: screenX + cameraX,
+      wy: screenY - cameraY,
+      vx,
+      vy: -collectibleSpeedAtSpawn(),
+      phase: Math.random() * 6.28,
+      fresh: true
+    });
+  }
+  function normalCollectibleSpawnChance(altM) {
+    if (altM < 8000) return 1;
+    if (altM >= 12000) return 0;
+    return 1 - (altM - 8000) / 4000;
+  }
+  function updateCollectibles(dt) {
+    // Once Jonathan passes the apex and starts falling, no new collectibles
+    // spawn (meteors are handled separately).
+    if (!flightApexed) {
+      collectSpawnTimer -= dt;
+      if (collectSpawnTimer <= 0) {
+        if (Math.random() < normalCollectibleSpawnChance(currentAltitudeMetres())) spawnCollectible();
+        collectSpawnTimer = 45 + Math.random() * 30;
+      }
+      updateSpaceSpawns(dt);
+      // Guarantee an airliner opportunity while crossing the 8,000-12,000 m band,
+      // even if the climb is fast enough to pass through it in a few seconds.
+      if (airlinerSpawnCooldown > 0) airlinerSpawnCooldown -= dt;
+      if (inAirlinerAltitude() && airlinerSpawnCooldown <= 0 &&
+          !collectibles.some(it => it.type === AIRLINER_TYPE)) {
+        spawnCollectible(AIRLINER_TYPE);
+        airlinerSpawnCooldown = AIRLINER_RESPAWN_FRAMES;
+      }
+    }
+    const santaWorldX = santa.x + cameraX;
+    for (let i = collectibles.length - 1; i >= 0; i--) {
+      const it = collectibles[i];
+      // Keep special objects at a steady relative screen speed.
+      if (it.type === AIRLINER_TYPE) it.vy = santa.vy + AIRLINER_CLOSE_SPEED;
+      else if (it.mode === 'ascend') it.vy = santa.vy - it.screenSpeed;
+      else if (it.mode === 'orbit') it.vy = santa.vy;
+      if (it.fresh) {
+        it.fresh = false;
+      } else {
+        it.wy += it.vy * dt;
+        it.wx += it.vx * dt;
+      }
+      const sx = it.wx - cameraX, sy = it.wy + cameraY;
+      const isSpaceType = SPACE_COLLECTIBLE_TYPES.includes(it.type);
+      const hitHalfW = it.type === AIRLINER_TYPE ? collectibleSize(it.type) * 0.32
+        : isSpaceType ? collectibleSize(it.type) * 0.4 : 40;
+      const hitHalfH = it.type === AIRLINER_TYPE ? collectibleSize(it.type) * 0.30
+        : isSpaceType ? collectibleSize(it.type) * 0.4 : 52;
+      if (Math.abs(it.wx - santaWorldX) < hitHalfW && Math.abs(it.wy - santa.y) < hitHalfH) {
+        const toastColor = it.type === 'pudding' ? '#ffb347'
+          : it.type === AIRLINER_TYPE ? '#9ecbff'
+          : it.type === ROCKET_TYPE ? '#ff9b32'
+          : it.type === SATELLITE_TYPE ? '#c8a2ff'
+          : BIRD_TYPES.includes(it.type) ? '#7be0a3' : '#e8f0ff';
+        toast('+' + COLLECTIBLE_LABELS[it.type], toastColor);
+        flightStats.types[it.type] = (flightStats.types[it.type] || 0) + 1;
+        if (it.type === 'pudding') {
+          flightStats.puddings++;
+          totalStats.puddings++;
+          // Temporary thrust boost.
+          flightBoost += PUDDING_BOOST;
+        } else if (it.type === AIRLINER_TYPE) {
+          storedAirliners.push({ type: AIRLINER_TYPE });
+          addAirliner();
+        } else if (it.type === ROCKET_TYPE) {
+          storedRockets.push({ type: ROCKET_TYPE });
+          addRocket();
+        } else if (it.type === SATELLITE_TYPE) {
+          storedSatellites.push({ type: SATELLITE_TYPE });
+          addSatellite();
+          satelliteStaminaBonus += SATELLITE_STAMINA_BONUS;
+          santa.fuel = Math.min(staminaMax(), santa.fuel + SATELLITE_STAMINA_BONUS);
+        } else if (BIRD_TYPES.includes(it.type)) {
+          flightStats.birds++;
+          totalStats.birds++;
+          // Permanent +5% stamina capacity, plus the same amount to the current bar.
+          santa.fuel = Math.min(staminaMax(), santa.fuel + 100 * 0.05);
+          addFlockBird(it.type);
+        } else {
+          flightStats.paper[it.type]++;
+          totalStats.paper[it.type]++;
+          paperBank.push(it.type);
+        }
+        saveGame();
+        const color = it.type === 'pudding' ? '#ffb347'
+          : it.type === AIRLINER_TYPE ? '#9ecbff'
+          : it.type === ROCKET_TYPE ? '#ff9b32'
+          : it.type === SATELLITE_TYPE ? '#c8a2ff'
+          : BIRD_TYPES.includes(it.type) ? '#7be0a3' : '#f2e6c8';
+        for (let n = 0; n < 8; n++) particles.push({
+          x: sx, y: sy, radius: 1.5 + Math.random() * 2, life: 14 + Math.random() * 8, color
+        });
+        collectibles.splice(i, 1);
+        continue;
+      }
+      const margin = collectibleSize(it.type) / 2 + 20;
+      if (sy < -H - 100 || sy > H + 80 || sx < -margin || sx > W + margin) collectibles.splice(i, 1);
+    }
+    for (let i = toasts.length - 1; i >= 0; i--) {
+      const t = toasts[i];
+      t.y -= 40 * dt / 60;
+      t.life -= dt / 60;
+      if (t.life <= 0) toasts.splice(i, 1);
+    }
+  }
+  function drawCollectibles() {
+    for (const it of collectibles) {
+      const img = collectibleImages[it.type][Math.floor(performance.now() / 125 + it.phase) % COLLECTIBLE_FRAMES];
+      if (!img.complete || !img.naturalWidth) continue;
+      const x = it.wx - cameraX, y = it.wy + cameraY;
+      const size = collectibleSize(it.type);
+      // Rockets always point straight up; sideways birds and airliners mirror
+      // when flying left so they never fly backwards.
+      if (it.type === ROCKET_TYPE) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-Math.PI / 2);
+        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      } else if ((BIRD_TYPES.includes(it.type) || it.type === AIRLINER_TYPE || it.type === ROCKET_TYPE) && it.vx < 0) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, x - size / 2, y - size / 2, size, size);
+      }
+    }
+  }
+  function drawTetheredFlock(x0, headY, outward) {
+    if (!flock.length) return;
+    const time = performance.now() / 1000;
+    const n = flock.length;
+    const perRow = 26;
+    const rows = Math.ceil(n / perRow);
+    const baseLift = 38, maxLift = 190;
+    const rowGap = rows > 1 ? Math.min(22, (maxLift - baseLift) / (rows - 1)) : 0;
+    const birds = [];
+    let start = 0;
+    for (let r = 0; r < rows; r++) {
+      const remaining = n - start;
+      const count = Math.ceil(remaining / (rows - r));
+      for (let j = 0; j < count; j++) {
+        const i = start + j;
+        const bird = flock[i];
+        if (bird.gone) continue;
+        const baseX = x0 + (j - (count - 1) / 2) * 24;
+        const baseY = headY + outward * (baseLift + r * rowGap);
+        if (bird.tired) {
+          // Tired birds fall under gravity to one shared point behind Jonathan.
+          const u = Math.min(1, bird.fallY / BIRD_FALL_DISTANCE);
+          const restX = x0, restY = headY - outward * BIRD_REST_OFFSET;
+          birds.push({
+            type: bird.type,
+            x: baseX + (restX - baseX) * u,
+            y: baseY + (restY - baseY) * u,
+            tired: true,
+            dying: !!bird.dying,
+            fade: bird.dying ? Math.max(0, 1 - bird.deathT / BIRD_DEATH_FADE_SECONDS) : 1
+          });
+        } else {
+          birds.push({
+            type: bird.type,
+            x: baseX,
+            y: baseY + Math.sin(time * 3 + i * 1.1) * 6,
+            tired: false,
+            dying: false,
+            fade: 1
+          });
+        }
+      }
+      start += count;
+    }
+    // Thin wires from Jonathan's head to every bird.
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232, 240, 255, 0.65)';
+    ctx.lineWidth = 1;
+    for (const b of birds) {
+      ctx.globalAlpha = b.fade;
+      ctx.beginPath();
+      ctx.moveTo(x0, headY);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+    const scale = 0.7, size = 32 * scale;
+    for (let i = 0; i < birds.length; i++) {
+      const b = birds[i];
+      // Tired birds stop flapping on a fixed frame and flip upside down.
+      const frame = b.tired ? 0 : Math.floor(time * 8 + i) % COLLECTIBLE_FRAMES;
+      const img = collectibleImages[b.type][frame];
+      if (!img.complete || !img.naturalWidth) continue;
+      if (b.tired) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.scale(1, -1);
+        if (b.dying) {
+          ctx.filter = 'grayscale(1)';
+          ctx.globalAlpha = b.fade;
+        }
+        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      } else {
+        ctx.drawImage(img, b.x - size / 2, b.y - size / 2, size, size);
+      }
+    }
+  }
+  function birdFatigueSeconds() {
+    return BIRD_FLY_SECONDS * (hasUpgrade('feed-birds') ? 1.5 : 1);
+  }
+  function resetBirdFatigue() {
+    for (const bird of flock) {
+      bird.tired = false; bird.gone = false; bird.dying = false; bird.deathT = 0;
+      bird.airTime = 0; bird.fallY = 0; bird.fallV = 0;
+    }
+    activeBirds = flock.length;
+    flightSeconds = 0;
+    nextBirdTire = birdFatigueSeconds();
+    nextBirdDeath = 0;
+    birdDeathStarted = false;
+  }
+  function updateBirdFatigue(dt) {
+    const dtSec = dt / 60;
+    flightSeconds += dtSec;
+    for (const bird of flock) {
+      if (!bird.tired) bird.airTime += dtSec;
+    }
+    if (!birdDeathStarted && currentAltitudeMetres() >= BIRD_DEATH_ALTITUDE_M) {
+      birdDeathStarted = true;
+      nextBirdDeath = flightSeconds;
+    }
+    if (!birdDeathStarted) {
+      while (flightSeconds >= nextBirdTire && activeBirds > 0) {
+        // Only birds that have been flying for the full 10 seconds can tire out.
+        const eligible = flock.filter(b => !b.tired && b.airTime >= birdFatigueSeconds());
+        if (!eligible.length) {
+          nextBirdTire = flightSeconds + 0.25;
+          break;
+        }
+        const bird = eligible[Math.floor(Math.random() * eligible.length)];
+        bird.tired = true;
+        bird.gone = false;
+        bird.fallY = 0;
+        bird.fallV = 0;
+        activeBirds--;
+        nextBirdTire = flightSeconds + BIRD_TIRE_MIN + Math.random() * (BIRD_TIRE_MAX - BIRD_TIRE_MIN);
+      }
+    } else {
+      // Above 12,000 m the birds die quickly, one every 0.1-0.3 seconds.
+      while (flightSeconds >= nextBirdDeath && flock.length > 0) {
+        const alive = flock.filter(b => !b.dying && !b.gone);
+        const bird = alive.length
+          ? alive[Math.floor(Math.random() * alive.length)]
+          : flock.find(b => !b.dying);
+        if (!bird) break;
+        if (!bird.tired) activeBirds--;
+        bird.dying = true;
+        bird.tired = true;
+        bird.gone = false;
+        bird.deathT = 0;
+        bird.fallY = 0;
+        bird.fallV = 0;
+        nextBirdDeath = flightSeconds + BIRD_DEATH_MIN + Math.random() * (BIRD_DEATH_MAX - BIRD_DEATH_MIN);
+      }
+    }
+    // Tired birds fall to the shared rest point; dying birds also fade out and
+    // are removed from the flock once the fade completes.
+    for (let i = flock.length - 1; i >= 0; i--) {
+      const bird = flock[i];
+      if (bird.dying) {
+        bird.deathT += dtSec;
+        bird.fallV += 0.12 * dt;
+        bird.fallY = Math.min(BIRD_FALL_DISTANCE, bird.fallY + bird.fallV * dt);
+        if (bird.deathT >= BIRD_DEATH_FADE_SECONDS) flock.splice(i, 1);
+        continue;
+      }
+      if (!bird.tired || bird.gone) continue;
+      bird.fallV += 0.12 * dt;
+      bird.fallY += bird.fallV * dt;
+      if (bird.fallY >= BIRD_FALL_DISTANCE) {
+        bird.fallY = BIRD_FALL_DISTANCE;
+        bird.gone = true;
+      }
+    }
+  }
+  function drawFlock() {
+    if (!flock.length) return;
+    const y0 = santa.y + cameraY;
+    const headY = y0 - 40;
+    drawTetheredFlock(santa.x, headY, -1);
+  }
+  function addAirliner() {
+    const planeCount = airliners.length;
+    airliners.push({
+      type: AIRLINER_TYPE,
+      phase: Math.random() * 6.28,
+      engineOut: false,
+      cutoffAt: flightSeconds + AIRLINER_ENGINE_SECONDS + AIRLINER_ENGINE_OFFSET * planeCount,
+      fallY: 0,
+      fallV: 0
+    });
+  }
+  function updateAirliners(dt) {
+    for (let i = airliners.length - 1; i >= 0; i--) {
+      const plane = airliners[i];
+      if (!plane.engineOut && flightSeconds >= plane.cutoffAt) plane.engineOut = true;
+      if (plane.engineOut) {
+        plane.fallV += 0.12 * dt;
+        plane.fallY += plane.fallV * dt;
+        if (plane.fallY >= AIRLINER_FALL_DISTANCE) airliners.splice(i, 1);
+      }
+    }
+  }
+  function activeAirlinerCount() {
+    let n = 0;
+    for (const plane of airliners) if (!plane.engineOut) n++;
+    return n;
+  }
+  function equipAirliners() {
+    airliners.length = 0;
+    for (let i = 0; i < storedAirliners.length; i++) addAirliner();
+  }
+  function drawAirlinerPile(k, ox, oy) {
+    if (!storedAirliners.length) return;
+    const size = collectibleSize(AIRLINER_TYPE); // stored full-size
+    const centerX = (LAY.PLINTH_X + LAY.PLINTH_W / 2) * k + ox;
+    const centerY = GROUND - 100; // behind the launcher body
+    const time = performance.now() / 1000;
+    for (let i = 0; i < storedAirliners.length; i++) {
+      const px = centerX + (i - (storedAirliners.length - 1) / 2) * 34;
+      const py = centerY - (i % 2) * 10;
+      const img = collectibleImages[AIRLINER_TYPE][Math.floor(time * 2 + i) % 2 ? 2 : 3];
+      if (!img || !img.complete || !img.naturalWidth) continue;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-Math.PI / 2); // facing vertically upwards
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
+  // Stored rockets and satellites sit in the same parking area as the airliners.
+  function drawStoredSpacePile(k, ox, oy) {
+    if (!storedRockets.length && !storedSatellites.length) return;
+    const centerX = (LAY.PLINTH_X + LAY.PLINTH_W / 2) * k + ox;
+    const time = performance.now() / 1000;
+    const drawSide = (list, type, side) => {
+      const size = collectibleSize(type);
+      for (let i = 0; i < list.length; i++) {
+        const col = i % 3, row = Math.floor(i / 3);
+        const px = centerX + side * (96 + col * 18);
+        const py = GROUND - 122 - row * 36 - (i % 2) * 6;
+        const img = collectibleImages[type][Math.floor(time * 4 + i + (side > 0 ? 1.7 : 0)) % COLLECTIBLE_FRAMES];
+        if (!img || !img.complete || !img.naturalWidth) continue;
+        ctx.save();
+        ctx.translate(px, py);
+        if (type === ROCKET_TYPE) ctx.rotate(-Math.PI / 2); // nose up
+        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      }
+    };
+    drawSide(storedRockets, ROCKET_TYPE, -1);
+    drawSide(storedSatellites, SATELLITE_TYPE, 1);
+  }
+  function drawAirliners() {
+    if (!airliners.length) return;
+    const headY = santa.y + cameraY - 40;
+    const size = collectibleSize(AIRLINER_TYPE);
+    const time = performance.now() / 1000;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232, 240, 255, 0.65)';
+    ctx.lineWidth = 1.5;
+    airliners.forEach((plane, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const px = santa.x + (i === 0 ? 0 : (col ? 1 : -1) * 82);
+      const py = headY - 118 - row * 96 + plane.fallY;
+      ctx.beginPath();
+      ctx.moveTo(santa.x, headY);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      const frame = plane.engineOut
+        ? 2 + (Math.floor(time * 2 + i) % 2)
+        : Math.floor(time * 8 + plane.phase) % COLLECTIBLE_FRAMES;
+      const img = collectibleImages[AIRLINER_TYPE][frame];
+      if (!img || !img.complete || !img.naturalWidth) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-Math.PI / 2); // nose points vertically upwards
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function addRocket() {
+    rockets.push({
+      type: ROCKET_TYPE,
+      phase: Math.random() * 6.28,
+      cutoffAt: flightSeconds + ROCKET_ENGINE_SECONDS + ROCKET_ENGINE_OFFSET * rockets.length
+    });
+  }
+  function addSatellite() {
+    satellites.push({ type: SATELLITE_TYPE, phase: Math.random() * 6.28 });
+  }
+  function equipRockets() {
+    rockets.length = 0;
+    for (let i = 0; i < storedRockets.length; i++) addRocket();
+  }
+  function equipSatellites() {
+    satellites.length = 0;
+    for (let i = 0; i < storedSatellites.length; i++) addSatellite();
+    satelliteStaminaBonus = satellites.length * SATELLITE_STAMINA_BONUS;
+  }
+  function updateRockets() {
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      if (flightSeconds >= rockets[i].cutoffAt) rockets.splice(i, 1);
+    }
+  }
+  function drawRockets() {
+    if (!rockets.length) return;
+    const headY = santa.y + cameraY - 40;
+    const size = collectibleSize(ROCKET_TYPE);
+    const time = performance.now() / 1000;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232, 240, 255, 0.65)';
+    ctx.lineWidth = 1.5;
+    rockets.forEach((rocket, i) => {
+      const col = i % 2, row = Math.floor(i / 2);
+      const px = santa.x + (col ? 1 : -1) * 86;
+      const py = headY - 112 - row * 82;
+      ctx.beginPath();
+      ctx.moveTo(santa.x, headY);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      const img = collectibleImages[ROCKET_TYPE][Math.floor(time * 8 + rocket.phase) % COLLECTIBLE_FRAMES];
+      if (!img || !img.complete || !img.naturalWidth) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(-Math.PI / 2); // nose points vertically upwards
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function drawSatellites() {
+    if (!satellites.length) return;
+    const headY = santa.y + cameraY - 40;
+    const size = collectibleSize(SATELLITE_TYPE);
+    const time = performance.now() / 1000;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(232, 240, 255, 0.65)';
+    ctx.lineWidth = 1.5;
+    satellites.forEach((sat, i) => {
+      const side = i % 2 ? 1 : -1;
+      const row = Math.floor(i / 2);
+      const px = santa.x + side * (124 + row * 30);
+      const py = headY - 58 - row * 62 + Math.sin(time * 2 + sat.phase) * 4;
+      ctx.beginPath();
+      ctx.moveTo(santa.x, headY);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      const img = collectibleImages[SATELLITE_TYPE][Math.floor(time * 4 + sat.phase) % COLLECTIBLE_FRAMES];
+      if (!img || !img.complete || !img.naturalWidth) return;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(Math.sin(time * 1.5 + sat.phase) * 0.12);
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function spawnSpaceCollectible(type, mode) {
+    const size = collectibleSize(type);
+    if (mode === 'orbit') {
+      const dir = Math.random() < 0.5 ? -1 : 1;
+      const screenX = dir > 0 ? -size / 2 - 10 : W + size / 2 + 10;
+      const screenY = 170 + Math.random() * 160;
+      collectibles.push({
+        type, mode,
+        wx: screenX + cameraX,
+        wy: screenY - cameraY,
+        vx: dir * (2.5 + Math.random() * 3),
+        vy: santa.vy,
+        phase: Math.random() * 6.28,
+        fresh: true
+      });
+    } else {
+      const screenX = 70 + Math.random() * (W - 140);
+      const screenY = H + size / 2 + 10;
+      collectibles.push({
+        type, mode: 'ascend',
+        wx: screenX + cameraX,
+        wy: screenY - cameraY,
+        vx: 0,
+        vy: santa.vy - 2,
+        screenSpeed: 2 + Math.random() * 2,
+        phase: Math.random() * 6.28,
+        fresh: true
+      });
+    }
+  }
+  // Share of satellites that enter sideways between 160,000 m and 200,000 m.
+  function satelliteSidewaysChance(altM) {
+    if (altM <= SATELLITE_SIDEWAYS_START_M) return 0;
+    if (altM >= SATELLITE_SIDEWAYS_FULL_M) return 1;
+    return (altM - SATELLITE_SIDEWAYS_START_M) /
+      (SATELLITE_SIDEWAYS_FULL_M - SATELLITE_SIDEWAYS_START_M);
+  }
+  // Vertical satellites fade out over the same window and stop at 200,000 m.
+  function satelliteAscendChance(altM) {
+    if (altM < 100000 || altM >= SATELLITE_SIDEWAYS_FULL_M) return 0;
+    return 1 - satelliteSidewaysChance(altM);
+  }
+  function updateSpaceSpawns(dt) {
+    spaceSpawnTimer -= dt;
+    const altM = currentAltitudeMetres();
+    if (altM >= 500000) {
+      if (spaceSpawnTimer <= 0) {
+        const type = Math.random() < 0.5 ? ROCKET_TYPE : SATELLITE_TYPE;
+        // Rockets are always vertical; satellites orbit at this altitude.
+        spawnSpaceCollectible(type, type === ROCKET_TYPE ? 'ascend' : 'orbit');
+        spaceSpawnTimer = 12 + Math.random() * 20;
+      }
+    } else if (altM >= 100000) {
+      if (spaceSpawnTimer <= 0) {
+        const type = Math.random() < 0.5 ? ROCKET_TYPE : SATELLITE_TYPE;
+        const mode = type === SATELLITE_TYPE && Math.random() >= satelliteAscendChance(altM)
+          ? 'orbit' : 'ascend';
+        spawnSpaceCollectible(type, mode);
+        spaceSpawnTimer = 45 + Math.random() * 45;
+      }
+    }
+  }
+  function spawnMeteorite(type) {
+    const r = 10 + Math.random() * 12;
+    const shape = [];
+    const pts = 7 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < pts; i++) {
+      const a = i / pts * Math.PI * 2;
+      const rr = 0.75 + Math.random() * 0.35;
+      shape.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+    }
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    meteorites.push({
+      type, r, shape,
+      x: Math.random() * W + cameraX, // world-space x, like collectibles
+      y: -r - 10,
+      vx: dir * (1.2 + Math.random() * 2.2),
+      vy: 3 + Math.random() * 2.5,
+      rot: Math.random() * Math.PI * 2,
+      spin: (Math.random() - .5) * 0.16,
+      trail: type === 'meteor-burning' ? 28 + Math.random() * 26 : 12 + Math.random() * 12
+    });
+  }
+  function updateMeteorites(dt) {
+    const altM = currentAltitudeMetres();
+    const burningBand = altM >= 50000 && altM < 100000;
+    const normalBand = altM >= 100000;
+    meteorSpawnTimer -= dt;
+    if (meteorSpawnTimer <= 0 && (burningBand || normalBand)) {
+      spawnMeteorite(burningBand ? 'meteor-burning' : 'meteor');
+      meteorSpawnTimer = burningBand ? 35 + Math.random() * 45 : 30 + Math.random() * 50;
+    }
+    const santaScreenY = santa.y + cameraY;
+    for (let i = meteorites.length - 1; i >= 0; i--) {
+      const m = meteorites[i];
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.rot += m.spin * dt;
+      const mx = m.x - cameraX;
+      if (Math.abs(mx - santa.x) < 34 && Math.abs(m.y - santaScreenY) < 46) {
+        const loss = Math.max(10, staminaMax() * METEOR_STAMINA_HIT);
+        santa.fuel = Math.max(0, santa.fuel - loss);
+        const powered = activeAirlinerCount() > 0 || rockets.length > 0;
+        if (santa.vy > 0) {
+          // Falling: a hit speeds the descent up instead of just replacing it.
+          santa.vy += METEOR_KNOCKBACK;
+        } else if (powered) {
+          // Still have thrust: bleed speed, but stay at least 1 km/h upward
+          // so the hit does not trigger the apex/falling state.
+          const minUpVy = -METEOR_POWERED_MIN_KMH / SPEED_KMH_PER_PX_PER_FRAME;
+          santa.vy = Math.min(santa.vy + METEOR_KNOCKBACK, minUpVy);
+        } else {
+          santa.vy = Math.max(santa.vy, METEOR_KNOCKBACK);
+        }
+        toast('METEOR HIT!', '#ff6b2c');
+        const hitColor = m.type === 'meteor-burning' ? '#ff9b32' : '#9aa4b2';
+        for (let n = 0; n < 14; n++) particles.push({
+          x: mx, y: m.y, radius: 1.5 + Math.random() * 3,
+          life: 16 + Math.random() * 10, color: hitColor
+        });
+        meteorites.splice(i, 1);
+        continue;
+      }
+      if (m.y > H + m.r + 50 || mx < -m.r - 80 || mx > W + m.r + 80) meteorites.splice(i, 1);
+    }
+  }
+  function drawMeteorites() {
+    for (const m of meteorites) {
+      const burning = m.type === 'meteor-burning';
+      const mag = Math.hypot(m.vx, m.vy) || 1;
+      const tx = -m.vx / mag * m.trail;
+      const ty = -m.vy / mag * m.trail;
+      ctx.save();
+      ctx.translate(m.x - cameraX, m.y);
+      const grad = ctx.createLinearGradient(tx, ty, 0, 0);
+      if (burning) {
+        grad.addColorStop(0, 'rgba(255, 120, 30, 0)');
+        grad.addColorStop(0.55, 'rgba(255, 140, 40, 0.55)');
+        grad.addColorStop(1, 'rgba(255, 232, 120, 0.95)');
+      } else {
+        grad.addColorStop(0, 'rgba(170, 180, 195, 0)');
+        grad.addColorStop(1, 'rgba(190, 200, 215, 0.55)');
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = burning ? 7 : 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(tx, ty); ctx.stroke();
+      if (burning) {
+        const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, m.r * 2.2);
+        glow.addColorStop(0, 'rgba(255, 220, 120, 0.85)');
+        glow.addColorStop(0.45, 'rgba(255, 120, 40, 0.5)');
+        glow.addColorStop(1, 'rgba(255, 80, 20, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(0, 0, m.r * 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.rotate(m.rot);
+      ctx.beginPath();
+      m.shape.forEach(([px, py], idx) => {
+        const sx = px * m.r, sy = py * m.r;
+        if (idx) ctx.lineTo(sx, sy); else ctx.moveTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = burning ? '#8a4a2a' : '#6f6b68';
+      ctx.fill();
+      ctx.strokeStyle = burning ? '#ff9b32' : '#9aa4b2';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      if (burning) {
+        ctx.fillStyle = 'rgba(255, 209, 102, 0.65)';
+        ctx.beginPath(); ctx.arc(-m.r * 0.25, -m.r * 0.2, m.r * 0.28, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  function birdRoamRange(i) {
+    const { k, offsetX } = launcherTransform();
+    const left = { left: (GRID.walkL + 14) * k + offsetX, right: (LAY.VX - 36) * k + offsetX };
+    const right = { left: (LAY.VX + 36) * k + offsetX, right: (GRID.walkR - 14) * k + offsetX };
+    return i % 2 === 0 ? left : right;
+  }
+  function addFlockBird(type) {
+    const range = birdRoamRange(flock.length);
+    flock.push({
+      type,
+      x: range.left + Math.random() * (range.right - range.left),
+      dir: Math.random() < 0.5 ? -1 : 1,
+      peck: 0,
+      peckMax: 1,
+      peckCooldown: 60 + Math.random() * 120,
+      tired: false,
+      gone: false,
+      airTime: 0,
+      fallY: 0,
+      fallV: 0
+    });
+    activeBirds++;
+  }
+  function updateLauncherBirds(dt) {
+    for (let i = 0; i < flock.length; i++) {
+      const bird = flock[i];
+      const range = birdRoamRange(i);
+      if (bird.peck > 0) {
+        bird.peck -= dt;
+        if (bird.peck <= 0) { bird.peck = 0; bird.peckCooldown = 90 + Math.random() * 150; }
+        continue;
+      }
+      bird.peckCooldown -= dt;
+      if (bird.peckCooldown <= 0) {
+        bird.peck = bird.peckMax = 24 + Math.random() * 12;
+        continue;
+      }
+      bird.x += bird.dir * 0.45 * dt;
+      if (bird.x <= range.left) { bird.x = range.left; bird.dir = 1; }
+      else if (bird.x >= range.right) { bird.x = range.right; bird.dir = -1; }
+    }
+  }
+  function drawLauncherBirds() {
+    if (!flock.length) return;
+    const size = 32 * 0.7;
+    const time = performance.now() / 1000;
+    for (let i = 0; i < flock.length; i++) {
+      const bird = flock[i];
+      const img = collectibleImages[bird.type][Math.floor(time * 8 + i) % COLLECTIBLE_FRAMES];
+      if (!img.complete || !img.naturalWidth) continue;
+      const feetY = launcherSurfaceY(bird.x);
+      const peckAngle = bird.peck > 0
+        ? 0.35 * Math.sin((1 - bird.peck / bird.peckMax) * Math.PI)
+        : 0;
+      ctx.save();
+      ctx.translate(bird.x, feetY);
+      ctx.scale(bird.dir < 0 ? -1 : 1, 1);
+      ctx.rotate(peckAngle);
+      ctx.drawImage(img, -size / 2, -size, size, size);
+      ctx.restore();
+    }
+  }
+  function drawToasts() {
+    if (!toasts.length) return;
+    ctx.save();
+    ctx.font = '700 13px ui-monospace, Menlo, monospace';
+    ctx.textAlign = 'center';
+    for (const t of toasts) {
+      ctx.globalAlpha = Math.min(1, t.life);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+    }
+    ctx.restore();
+  }
+
+  function drawMaxBoost() {
+    const now = performance.now();
+    if (now >= maxBoostUntil) return;
+    if (scene !== 'flight') return;
+    const x = santa.x;
+    const y = santa.y + cameraY + 56;
+    const t = now / 1000;
+    const remaining = (maxBoostUntil - now) / 1000;
+    const alpha = Math.min(1, remaining / 0.35);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    // Warm festive glow behind the text.
+    const glow = ctx.createRadialGradient(x, y, 4, x, y, 72);
+    glow.addColorStop(0, 'rgba(255, 220, 130, 0.32)');
+    glow.addColorStop(1, 'rgba(255, 220, 130, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(x, y, 72, 0, Math.PI * 2); ctx.fill();
+    // Twinkling Christmas sparkles around the text.
+    const sparkles = [
+      [-68, -18, '#ffd166'], [-52, 15, '#ffffff'], [-34, -25, '#7be0a3'],
+      [64, -19, '#ffd166'], [50, 15, '#e03131'], [32, -26, '#ffffff'],
+      [0, -31, '#ffd166'], [-15, 25, '#7be0a3'], [15, 25, '#ffffff'],
+      [-82, 2, '#e03131'], [78, 3, '#7be0a3']
+    ];
+    for (let i = 0; i < sparkles.length; i++) {
+      const [dx, dy, color] = sparkles[i];
+      const twinkle = 0.35 + 0.65 * Math.abs(Math.sin(t * (3.5 + i * 0.27) + i * 1.7));
+      const r = 1.4 + twinkle * 2.2;
+      ctx.save();
+      ctx.translate(x + dx, y + dy);
+      ctx.rotate(t * (0.5 + (i % 3) * 0.2) + i);
+      ctx.globalAlpha = alpha * twinkle;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 2.2);
+      ctx.quadraticCurveTo(0, 0, r * 2.2, 0);
+      ctx.quadraticCurveTo(0, 0, 0, r * 2.2);
+      ctx.quadraticCurveTo(0, 0, -r * 2.2, 0);
+      ctx.quadraticCurveTo(0, 0, 0, -r * 2.2);
+      ctx.fill();
+      ctx.restore();
+    }
+    // Festive red/gold/green lettering with a snowy highlight.
+    ctx.font = '900 20px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(18, 12, 7, 0.85)';
+    ctx.strokeText('MAX BOOST!', x, y);
+    const textGrad = ctx.createLinearGradient(x - 58, y - 12, x + 58, y + 12);
+    textGrad.addColorStop(0, '#ff4d4d');
+    textGrad.addColorStop(0.5, '#ffd166');
+    textGrad.addColorStop(1, '#5fce8a');
+    ctx.shadowColor = 'rgba(255, 209, 102, 0.85)';
+    ctx.shadowBlur = 8 + 3 * Math.sin(t * 6);
+    ctx.fillStyle = textGrad;
+    ctx.fillText('MAX BOOST!', x, y);
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.strokeText('MAX BOOST!', x, y);
+    ctx.restore();
+  }
+
+  function updateGiantSatellite(dt) {
+    if (!endingSatellite) {
+      if (currentAltitudeMetres() >= GIANT_SATELLITE_ALTITUDE_M) endingSatellite = { t: 0 };
+      else return;
+    }
+    endingSatellite.t += dt / 60;
+    if (endingSatellite.t >= GIANT_SATELLITE_SECONDS) startEndingSequence();
+  }
+  function drawGiantSatellite() {
+    if (!endingSatellite) return;
+    const u = Math.min(1, endingSatellite.t / GIANT_SATELLITE_SECONDS);
+    const size = GIANT_SATELLITE_SIZE;
+    const targetX = santa.x;
+    const targetY = santa.y + cameraY - 12;
+    const startX = W * 0.78;
+    const startY = -size * 0.55;
+    // It homes on Jonathan, so steering cannot dodge it.
+    const x = startX + (targetX - startX) * u;
+    const y = startY + (targetY - startY) * u;
+    const time = performance.now() / 1000;
+    ctx.save();
+    ctx.translate(x, y);
+    const glow = ctx.createRadialGradient(0, 0, size * 0.15, 0, 0, size * 0.7);
+    glow.addColorStop(0, 'rgba(111, 183, 255, 0.20)');
+    glow.addColorStop(1, 'rgba(111, 183, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, size * 0.7, 0, Math.PI * 2); ctx.fill();
+    const panelW = size * 0.32, panelH = size * 0.17;
+    const bodyW = size * 0.22, bodyH = size * 0.26;
+    for (const dir of [-1, 1]) {
+      const px = dir * (bodyW / 2 + panelW / 2 + size * 0.025);
+      ctx.fillStyle = '#1f4e8c';
+      ctx.strokeStyle = '#8ec5ff';
+      ctx.lineWidth = Math.max(2, size * 0.012);
+      ctx.fillRect(px - panelW / 2, -panelH / 2, panelW, panelH);
+      ctx.strokeRect(px - panelW / 2, -panelH / 2, panelW, panelH);
+      ctx.strokeStyle = 'rgba(142, 197, 255, 0.55)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const gx = px - panelW / 2 + panelW * i / 4;
+        ctx.beginPath(); ctx.moveTo(gx, -panelH / 2); ctx.lineTo(gx, panelH / 2); ctx.stroke();
+      }
+      ctx.beginPath(); ctx.moveTo(px - panelW / 2, 0); ctx.lineTo(px + panelW / 2, 0); ctx.stroke();
+      ctx.fillStyle = '#c9a227';
+      ctx.fillRect(dir * (bodyW / 2) - (dir < 0 ? size * 0.03 : 0), -size * 0.02, size * 0.03, size * 0.04);
+    }
+    roundRect(-bodyW / 2, -bodyH / 2, bodyW, bodyH, size * 0.04, '#d4af37', '#8a6d1d');
+    ctx.fillStyle = '#f5d97a';
+    ctx.fillRect(-bodyW / 2 + size * 0.02, -bodyH / 2 + size * 0.02, bodyW - size * 0.04, size * 0.025);
+    ctx.fillStyle = '#1f4e8c';
+    ctx.fillRect(-bodyW * 0.22, -bodyH * 0.18, bodyW * 0.44, bodyH * 0.22);
+    ctx.strokeStyle = '#e8f0ff';
+    ctx.lineWidth = Math.max(2, size * 0.012);
+    ctx.beginPath(); ctx.moveTo(0, -bodyH / 2); ctx.lineTo(0, -bodyH * 0.95); ctx.stroke();
+    ctx.fillStyle = Math.sin(time * 9) > 0 ? '#ff4d4d' : '#ffe6e6';
+    ctx.beginPath(); ctx.arc(0, -bodyH * 0.95, size * 0.035, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#9ecbff';
+    ctx.beginPath();
+    ctx.moveTo(bodyW * 0.35, bodyH * 0.3);
+    ctx.lineTo(bodyW * 0.75, bodyH * 0.62);
+    ctx.lineTo(bodyW * 0.45, bodyH * 0.75);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  function startEndingSequence() {
+    if (endingSequence) return;
+    endingSequence = true;
+    active = false; burning = false; left = false; right = false; down = false;
+    stopFlightTheme(); stopLaunchTheme(); stopWind();
+    updateHud();
+    $('game-fade').style.opacity = 1;
+    setTimeout(playEndingVideo, 420);
+  }
+  function playEndingVideo(index = 0) {
+    const src = ENDING_VIDEOS[index];
+    if (!src) { showCredits(); return; }
+    const screen = $('ending-screen');
+    const video = $('ending-video');
+    const credits = $('credits-screen');
+    screen.classList.remove('hidden');
+    credits.classList.add('hidden');
+    video.classList.remove('hidden');
+    video.muted = false;
+    video.src = src;
+    let done = false;
+    const onDone = () => {
+      if (done) return;
+      done = true;
+      video.onended = null;
+      video.onerror = null;
+      if (index + 1 < ENDING_VIDEOS.length) playEndingVideo(index + 1);
+      else showCredits();
+    };
+    video.onended = onDone;
+    video.onerror = onDone;
+    const p = video.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        video.muted = true;
+        video.play().catch(onDone);
+      });
+    }
+  }
+  function showCredits() {
+    const video = $('ending-video');
+    video.pause();
+    video.classList.add('hidden');
+    $('credits-screen').classList.remove('hidden');
+    creditsTheme.currentTime = 0;
+    creditsTheme.play().catch(() => {});
+    const roll = $('credits-roll');
+    const screen = $('credits-screen');
+    const returnBtn = $('credits-return');
+    returnBtn.classList.add('hidden');
+    const showReturn = () => returnBtn.classList.remove('hidden');
+    roll.style.transform = 'translateY(0)';
+    const distance = roll.scrollHeight + screen.clientHeight;
+    if (roll.animate) {
+      const anim = roll.animate(
+        [{ transform: 'translateY(0)' }, { transform: `translateY(-${distance}px)` }],
+        { duration: 22000, easing: 'linear', fill: 'forwards' }
+      );
+      anim.onfinish = showReturn;
+      setTimeout(showReturn, 22300);
+    } else {
+      roll.style.transition = 'transform 22s linear';
+      requestAnimationFrame(() => { roll.style.transform = `translateY(-${distance}px)`; });
+      setTimeout(showReturn, 22300);
+    }
+  }
+  function returnToMenu() {
+    if (tutorialAnim) tutorialAnim.stop();
+    $('ending-screen').classList.add('hidden');
+    const video = $('ending-video');
+    video.pause();
+    video.classList.add('hidden');
+    $('credits-screen').classList.add('hidden');
+    $('credits-return').classList.add('hidden');
+    $('debrief-modal').classList.add('hidden');
+    $('pause-screen').classList.add('hidden');
+    $('game-fade').style.opacity = 0;
+    gameStarted = false;
+    active = false;
+    paused = false;
+    aiming = true;
+    burning = false; left = false; right = false; down = false;
+    endingSatellite = null;
+    endingSequence = false;
+    $('tutorial-screen').classList.remove('hidden', 'celebrating', 'fading');
+    $('menu-screen').classList.remove('hidden');
+    $('menu-scrim').classList.remove('off');
+    $('game-title').classList.add('show');
+    $('game-subtitle').classList.add('show');
+    stopFlightTheme(); stopLaunchTheme(); stopWind(); stopHubAmbience();
+    creditsTheme.pause();
+    creditsTheme.currentTime = 0;
+    shopTheme.pause();
+    themeAllowed = true;
+    menuTheme.volume = MENU_THEME_VOLUME;
+    menuTheme.currentTime = 0;
+    playTheme();
+    refreshSaveMenu();
+    updateHud();
+  }
+  $('credits-return').addEventListener('click', returnToMenu);
+
   function drawFlight() {
     drawSkyAndClouds();
     drawGroundStrip();
-    // The launcher stays behind Jonathan as he leaves it.
+    // Fixed world objects: the launcher, shop and sleigh stay at their world
+    // positions while Jonathan flies away from them.
+    drawWildernessProps(currentWorldX() - santa.x, GROUND + cameraY, flightWorldToScreen);
+    drawShopBuilding(flightWorldToScreen(WORLD.hubSpan[0] + 48), GROUND + cameraY);
+    drawSleigh(flightWorldToScreen(WORLD.sleighSpan[0] + W * 0.64), GROUND + cameraY);
     const { k, offsetX, offsetY } = launcherTransform();
-    ctx.save(); ctx.translate(0, cameraY);
+    ctx.save(); ctx.translate(-cameraX, cameraY);
     drawLauncherAssembly(k, offsetX, offsetY);
     ctx.restore();
     particles.forEach(p => {
@@ -589,7 +2222,17 @@
       ctx.beginPath(); ctx.arc(p.x,p.y,p.radius,0,Math.PI*2); ctx.fill();
     });
     ctx.globalAlpha=1;
+    drawCollectibles();
+    drawFlock();
+    drawAirliners();
+    drawRockets();
+    drawSatellites();
+    drawSantaBurn();
+    drawCrocParticles();
     drawSanta(santa.x,santa.y+cameraY);
+    drawGiantSatellite();
+    drawToasts();
+    drawMeteorites();
     drawWeatherFront();
     drawVignette();
   }
@@ -598,17 +2241,20 @@
     else if (scene === 'sleigh') drawSleighArea();
     else if (scene === 'launcher') drawLauncherView();
     else if (scene === 'shop') drawShopInterior();
+    else if (scene === 'wild') drawWild();
     else drawFlight();
+    drawMaxBoost();
     drawInteractionPrompt();
   }
   // Console-style prompt for whatever is currently interactable.
   function interactionPrompt() {
-    if (!gameStarted || paused || transitioning || dialogueOpen || upgradeModalOpen) return '';
+    if (!gameStarted || paused || transitioning || dialogueOpen || upgradeModalOpen || sellModalOpen) return '';
     if (scene === 'hub' && touchingShopDoor()) return '⏎ to visit shop';
     if (scene === 'shop') {
       if (shopRoom === 0) {
         if (player.x <= SHOP_EXIT_X) return shopExitBlocked ? '' : '⏎ to exit shop';
-        return '⏎ to talk to shopkeeper';
+        if (atShopCounter() && (paperBank.length > 0 || !shopChatThisVisit)) return '⏎ to talk to shopkeeper';
+        return '';
       }
       return '';
     }
@@ -633,12 +2279,13 @@
   charSheets.idle.img.src = 'sprites/jc-idle.png';
   charSheets.jump.img.src = 'sprites/jc-jump.png';
 
-  function drawPlayer(size = 86, x = player.x, facing = player.facing, jumpH = player.jumpH, walking = player.walking, airborne = player.airborne, feetY = GROUND - jumpH) {
+  function drawPlayer(size = PLAYER_DRAW_HEIGHT, x = player.x, facing = player.facing, jumpH = player.jumpH, walking = player.walking, airborne = player.airborne, feetY = GROUND - jumpH) {
     const state = airborne ? 'jump' : walking ? 'walk' : 'idle';
     const sheet = charSheets[state];
     if (!sheet.img.complete || !sheet.img.naturalWidth) return;
     const fw = sheet.img.naturalWidth / sheet.cols, fh = sheet.img.naturalHeight / sheet.rows;
-    const f = Math.floor(performance.now() / sheet.ms) % sheet.frames;
+    const animTime = airborne ? performance.now() - player.jumpStart : performance.now();
+    const f = Math.floor(animTime / (sheet.ms * SLOW_FACTOR)) % sheet.frames;
     const col = f % sheet.cols, row = Math.floor(f / sheet.cols);
     ctx.save();
     // Feet exactly on the given surface (ground by default).
@@ -648,8 +2295,104 @@
     ctx.restore();
   }
 
-  function drawShopBuilding() {
-    const x = 48, w = 150, h = 132, top = GROUND - h;
+  // ---- Tutorial-style props, drawn on the game canvas ---------------------
+  function drawTreeProp(x, baseY, height) {
+    const s = height / 100;
+    ctx.save(); ctx.translate(x, baseY - height); ctx.scale(s, s);
+    ctx.fillStyle = '#1c2c4a'; ctx.globalAlpha = .25;
+    ctx.beginPath(); ctx.ellipse(30, 97, 18, 3, 0, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#6b4423'; roundRect(26, 82, 8, 16, 2, '#6b4423');
+    const poly = (pts, fill) => {
+      ctx.fillStyle = fill; ctx.beginPath();
+      pts.forEach(([px, py], i) => i ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+      ctx.closePath(); ctx.fill();
+    };
+    poly([[30,4],[48,34],[12,34]], '#2f7d4f');
+    poly([[30,24],[52,60],[8,60]], '#286b45');
+    poly([[30,44],[56,84],[4,84]], '#215c3b');
+    ctx.strokeStyle = '#eef6ff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(12,34); ctx.quadraticCurveTo(30,40,48,34);
+    ctx.moveTo(8,60); ctx.quadraticCurveTo(30,67,52,60);
+    ctx.moveTo(4,84); ctx.quadraticCurveTo(30,92,56,84); ctx.stroke();
+    const dots = [[30,4,4,'#ffd166'],[22,52,2.5,'#f36b50'],[38,72,2.5,'#6fb7ff'],[26,78,2.5,'#ffd166']];
+    for (const [cx, cy, r, fill] of dots) {
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawLampProp(x, baseY, height) {
+    const s = height / 120;
+    ctx.save(); ctx.translate(x, baseY - height); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(28,44,74,.25)';
+    ctx.beginPath(); ctx.ellipse(22, 117, 15, 3, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,209,102,.14)';
+    ctx.beginPath(); ctx.arc(22, 26, 22, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,209,102,.18)';
+    ctx.beginPath(); ctx.arc(22, 26, 12, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#232b3a';
+    ctx.beginPath(); ctx.moveTo(12,16); ctx.lineTo(22,6); ctx.lineTo(32,16); ctx.closePath(); ctx.fill();
+    roundRect(14, 16, 16, 20, 2, '#232b3a');
+    roundRect(17, 19, 10, 14, 1, '#ffe7a3');
+    ctx.fillStyle = '#232b3a';
+    ctx.fillRect(19, 36, 6, 5);
+    ctx.fillRect(20, 41, 4, 62);
+    ctx.beginPath(); ctx.arc(22, 58, 3, 0, Math.PI*2); ctx.fill();
+    roundRect(16, 103, 12, 5, 1, '#232b3a');
+    ctx.fillStyle = '#1b2230';
+    ctx.beginPath(); ctx.moveTo(12,108); ctx.lineTo(32,108); ctx.lineTo(29,118); ctx.lineTo(15,118); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  let candyCanePattern = null;
+  function getCandyCanePattern() {
+    if (candyCanePattern) return candyCanePattern;
+    const c = document.createElement('canvas'); c.width = 10; c.height = 10;
+    const g = c.getContext('2d');
+    g.fillStyle = '#fffaf2'; g.fillRect(0, 0, 10, 10);
+    g.fillStyle = '#d62828';
+    g.save(); g.translate(5, 5); g.rotate(-Math.PI/4); g.fillRect(-12, -2.5, 24, 5); g.restore();
+    candyCanePattern = ctx.createPattern(c, 'repeat');
+    return candyCanePattern;
+  }
+  function drawNorthPoleSign(x, baseY, height, dir) {
+    const s = height / 110;
+    ctx.save(); ctx.translate(x, baseY - height); ctx.scale(s, s);
+    ctx.fillStyle = 'rgba(28,44,74,.25)';
+    ctx.beginPath(); ctx.ellipse(45, 107, 16, 3, 0, 0, Math.PI*2); ctx.fill();
+    roundRect(42, 34, 6, 72, 2, '#6b4423');
+    const pattern = getCandyCanePattern();
+    // The tutorial's North Pole board, with an arrowhead at the end that
+    // points back toward the three main areas.
+    ctx.beginPath();
+    if (dir > 0) {
+      ctx.moveTo(8, 8); ctx.lineTo(68, 8); ctx.lineTo(88, 20);
+      ctx.lineTo(68, 32); ctx.lineTo(8, 32);
+    } else {
+      ctx.moveTo(82, 8); ctx.lineTo(22, 8); ctx.lineTo(2, 20);
+      ctx.lineTo(22, 32); ctx.lineTo(82, 32);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#fffdf8'; ctx.fill();
+    ctx.strokeStyle = pattern; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.fillStyle = '#d62828'; ctx.font = '800 9px system-ui, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('NORTH POLE', dir > 0 ? 39 : 51, 23);
+    ctx.restore();
+  }
+  function drawWildernessProps(worldLeft, groundY, toScreen, skipMain = true) {
+    const first = Math.floor((worldLeft - 220) / WILD_PROP_SPACING);
+    const last = Math.ceil((worldLeft + W + 220) / WILD_PROP_SPACING);
+    for (let i = first; i <= last; i++) {
+      const p = wildPropAt(i);
+      if (skipMain && inMainWorld(p.wx)) continue;
+      const sx = toScreen(p.wx);
+      if (sx < -220 || sx > W + 220) continue;
+      if (p.kind === 'tree') drawTreeProp(sx, groundY, WILD_TREE_HEIGHT);
+      else drawLampProp(sx, groundY, WILD_PROP_HEIGHT);
+    }
+  }
+  function drawShopBuilding(x = 48, groundY = GROUND) {
+    const w = 150, h = 132, top = groundY - h;
+    const dx = x - 48;
     ctx.fillStyle = '#4a3220'; ctx.fillRect(x, top, w, h);
     ctx.fillStyle = '#2f2015'; ctx.fillRect(x, top, 6, h); ctx.fillRect(x+w-6, top, 6, h);
     ctx.fillStyle = '#3a2718';
@@ -657,8 +2400,8 @@
     ctx.fillStyle = '#eef5ff';
     ctx.beginPath(); ctx.moveTo(x-14, top); ctx.lineTo(x+w/2, top-42); ctx.lineTo(x+w+14, top);
     ctx.lineTo(x+w+6, top+6); ctx.lineTo(x+w/2, top-34); ctx.lineTo(x-6, top+6); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#2a1a10'; ctx.fillRect(SHOP_DOOR_LEFT, top+72, SHOP_DOOR_RIGHT-SHOP_DOOR_LEFT, 60);
-    ctx.fillStyle = '#c8a24a'; ctx.fillRect(SHOP_DOOR_RIGHT-8, top+102, 4, 4);
+    ctx.fillStyle = '#2a1a10'; ctx.fillRect(SHOP_DOOR_LEFT+dx, top+72, SHOP_DOOR_RIGHT-SHOP_DOOR_LEFT, 60);
+    ctx.fillStyle = '#c8a24a'; ctx.fillRect(SHOP_DOOR_RIGHT+dx-8, top+102, 4, 4);
     ctx.fillStyle = '#ffd98a'; ctx.fillRect(x+18, top+74, 30, 26);
     ctx.strokeStyle = '#2f2015'; ctx.lineWidth = 3; ctx.strokeRect(x+18, top+74, 30, 26);
     ctx.fillStyle = '#7a4a26'; ctx.fillRect(x+40, top+34, 70, 22);
@@ -668,7 +2411,7 @@
   }
 
   function drawLauncherModule() {
-    drawLauncherAssembly(HUB_K, HUB_OX, HUB_OY);
+    drawLauncherAssembly(HUB_K, HUB_OX, HUB_OY, LAUNCHER_HUB_RANGE);
   }
 
   function drawHub() {
@@ -676,6 +2419,7 @@
     drawGroundStrip();
     drawShopBuilding();
     drawLauncherModule();
+    drawLauncherEggs(HUB_K, HUB_OX, HUB_OY, LAUNCHER_HUB_RANGE);
     drawPlayer(86);
     drawWeatherFront();
     drawVignette(isStormLevel() ? .5 : .28);
@@ -712,7 +2456,7 @@
     drawSkyAndClouds();
     drawGroundStrip();
     // The launcher's right-hand end (tank + stairs) at hub scale, flush left.
-    drawLauncherAssembly(HUB_K, SLEIGH_OX, HUB_OY);
+    drawLauncherAssembly(HUB_K, SLEIGH_OX, HUB_OY, LAUNCHER_SLEIGH_RANGE);
     drawSleigh(W*0.64, GROUND);
     drawPlayer(86);
     drawWeatherFront();
@@ -770,6 +2514,14 @@
     PAD_HALF: 20, // launch platform half-width in the grid
     FLY_X: 198, // flywheel + input gear shaft; the crank stays on WX
   };
+  const FURNACE = { x: 156, y: 384, w: 64, h: 48 }; // bottom-left of the launcher plinth
+  // The hub only shows the launcher's left end (stairs, furnace and flywheel);
+  // the sleigh area only shows its right end. The focus view draws the whole machine.
+  const LAUNCHER_LEFT_END_X = LAY.FLY_X + LAY.FLY_R + 6;
+  const LAUNCHER_HUB_RANGE = { minX: 0, maxX: LAUNCHER_LEFT_END_X };
+  const LAUNCHER_SLEIGH_RANGE = { minX: LAUNCHER_LEFT_END_X, maxX: 960 };
+  // Put the hub's visible left end of the launcher flush with the right edge.
+  const HUB_OX = W - LAUNCHER_LEFT_END_X * HUB_K;
   function launcherGeometry() {
     // The crank gear runs opposite the flywheel, and its angle is shaped by
     // the non-circular gear pair.
@@ -821,18 +2573,124 @@
     ctx.fillStyle = '#c9a227'; ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI*2); ctx.fill();
     ctx.restore();
   }
+  // Lumpy layer of settled snow along a horizontal top edge.
+  function drawSnowCap(x, y, w, h = 4.5) {
+    if (w <= 0) return;
+    const overhang = Math.min(2, w * 0.12);
+    const x0 = x - overhang, x1 = x + w + overhang, ww = x1 - x0;
+    const lumps = Math.max(1, Math.round(ww / 26));
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(x0, y);
+    ctx.lineTo(x0, y - h * 0.35);
+    for (let i = 0; i < lumps; i++) {
+      const a = x0 + (i / lumps) * ww;
+      const b = x0 + ((i + 1) / lumps) * ww;
+      const mid = (a + b) / 2;
+      const peak = h * (0.9 + 0.3 * (((i * 7 + Math.round(x)) % 3) / 2));
+      ctx.quadraticCurveTo(a + (b - a) * 0.18, y - peak, mid, y - peak);
+      ctx.quadraticCurveTo(b - (b - a) * 0.18, y - peak, b, y - h * 0.35);
+    }
+    ctx.lineTo(x1, y);
+    ctx.closePath();
+    ctx.fillStyle = '#f4f8ff';
+    ctx.fill();
+    // Cool shadow underneath and a bright rim along the top.
+    ctx.fillStyle = 'rgba(157,184,222,0.55)';
+    ctx.fillRect(x0 + 1, y - 0.6, ww - 2, 1.2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+  }
   function drawStaircase(x, y, steps, stepW, stepH, dir) {
     for (let i = 0; i < steps; i++) {
       const h = (steps - i) * stepH; // tallest step nearest the machine
       const sx = dir > 0 ? x + i*stepW : x - (i + 1)*stepW;
       ctx.fillStyle = '#3a4a66'; ctx.fillRect(sx, y - h, stepW, h);
       ctx.fillStyle = '#8fa6c8'; ctx.fillRect(sx, y - h, stepW, 3);
+      drawSnowCap(sx, y - h, stepW, 4);
     }
   }
-  function drawLauncherAssembly(k, ox, oy) {
+  function drawFurnace() {
+    const { x, y, w, h } = FURNACE;
+    const t = performance.now() / 1000;
+    // short vent pipe
+    ctx.fillStyle = '#2b2830'; ctx.fillRect(x + w - 22, y - 8, 10, 10);
+    ctx.fillStyle = '#8a6d1d'; ctx.fillRect(x + w - 24, y - 10, 14, 4);
+    // iron body
+    roundRect(x, y, w, h, 7, '#2f2b35', '#8a6d1d');
+    ctx.fillStyle = '#47434d'; ctx.fillRect(x + 4, y + 4, w - 8, 4);
+    drawSnowCap(x - 2, y, w - 18, 4.5);
+    drawSnowCap(x + w - 23, y - 9, 14, 3);
+    // arched firebox mouth
+    const mx = x + w / 2, my = y + h - 18;
+    ctx.fillStyle = '#120c07';
+    ctx.beginPath();
+    ctx.moveTo(mx - 18, y + h - 6);
+    ctx.lineTo(mx - 18, my);
+    ctx.arc(mx, my, 18, Math.PI, 0);
+    ctx.lineTo(mx + 18, y + h - 6);
+    ctx.closePath();
+    ctx.fill();
+    // flickering fire, clipped to the mouth
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(mx - 18, y + h - 6);
+    ctx.lineTo(mx - 18, my);
+    ctx.arc(mx, my, 18, Math.PI, 0);
+    ctx.lineTo(mx + 18, y + h - 6);
+    ctx.closePath();
+    ctx.clip();
+    const flicker = 0.8 + 0.2 * Math.sin(t * 11);
+    const glow = ctx.createRadialGradient(mx, my + 8, 2, mx, my + 8, 22 * flicker);
+    glow.addColorStop(0, '#fff3a0');
+    glow.addColorStop(0.45, '#ff8c28');
+    glow.addColorStop(1, 'rgba(224, 49, 49, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(mx, my + 8, 22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ff6b2c';
+    for (let i = 0; i < 3; i++) {
+      const fx = mx - 12 + i * 12;
+      const fh = 12 + 6 * Math.sin(t * 9 + i * 1.7);
+      ctx.beginPath();
+      ctx.moveTo(fx - 5, y + h - 6);
+      ctx.quadraticCurveTo(fx - 3, y + h - 6 - fh * .6, fx, y + h - 6 - fh);
+      ctx.quadraticCurveTo(fx + 3, y + h - 6 - fh * .6, fx + 5, y + h - 6);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#ffd166';
+    for (let i = 0; i < 2; i++) {
+      const fx = mx - 6 + i * 12;
+      const fh = 7 + 4 * Math.sin(t * 12 + i * 2.1);
+      ctx.beginPath();
+      ctx.moveTo(fx - 3, y + h - 6);
+      ctx.quadraticCurveTo(fx, y + h - 6 - fh, fx + 3, y + h - 6);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // grate bars
+    ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 2;
+    for (const dx of [-10, -2, 6, 14]) {
+      ctx.beginPath(); ctx.moveTo(mx + dx, my - 8); ctx.lineTo(mx + dx, y + h - 6); ctx.stroke();
+    }
+    // brass feet
+    ctx.fillStyle = '#c9a227';
+    ctx.fillRect(x + 5, y + h - 2, 12, 4);
+    ctx.fillRect(x + w - 17, y + h - 2, 12, 4);
+  }
+  function drawLauncherAssembly(k, ox, oy, range = null) {
+    const rangeMin = range ? range.minX : -Infinity;
+    const rangeMax = range ? range.maxX : Infinity;
+    const show = (x, w = 0) => x + w >= rangeMin && x <= rangeMax;
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(k, k);
+    if (range) {
+      ctx.beginPath();
+      ctx.rect(rangeMin, 0, rangeMax - rangeMin, 540);
+      ctx.clip();
+    }
 
     const p = launcherPressure();
     const g = launcherGeometry();
@@ -844,26 +2702,22 @@
     const X0 = LAY.PLINTH_X, X1 = LAY.PLINTH_X + LAY.PLINTH_W;
 
     // ---- staircases either side ----
-    drawStaircase(X0, GROUND_G, GRID.stairN, GRID.stairW, GRID.stairH, -1);
-    drawStaircase(X1, GROUND_G, GRID.stairN, GRID.stairW, GRID.stairH, 1);
-
-    // ---- walkway platform, with a gap above the piston ----
-    const gapL = LAY.VX - 30, gapR = LAY.VX + 30; // gap follows the centred piston
-    for (const [a, b] of [[GRID.walkL, gapL], [gapR, GRID.walkR]]) {
-      ctx.fillStyle = '#5a3a20'; ctx.fillRect(a, GRID.walkY, b-a, 10);
-      ctx.fillStyle = '#8a6d1d'; ctx.fillRect(a, GRID.walkY, b-a, 3);
-    }
-    ctx.fillStyle = '#c9a227';
-    ctx.fillRect(gapL-8, GRID.walkY-4, 8, 6);
-    ctx.fillRect(gapR, GRID.walkY-4, 8, 6);
+    if (show(X0 - GRID.stairN*GRID.stairW, GRID.stairN*GRID.stairW))
+      drawStaircase(X0, GROUND_G, GRID.stairN, GRID.stairW, GRID.stairH, -1);
+    if (show(X1, GRID.stairN*GRID.stairW))
+      drawStaircase(X1, GROUND_G, GRID.stairN, GRID.stairW, GRID.stairH, 1);
 
     // ---- plinth (shorter) ----
+    if (show(X0, LAY.PLINTH_W)) {
     roundRect(X0, 432, LAY.PLINTH_W, 42, 8, WOOD, BRASS_D);
     roundRect(X0, 432, LAY.PLINTH_W, 7, 3, WOOD_L);
+    drawSnowCap(X0, 432, LAY.PLINTH_W, 4.5);
     ctx.fillStyle = BRASS;
     for (let i = 0; i < 11; i++) { ctx.beginPath(); ctx.arc(X0 + 24 + i*38, 458, 3, 0, Math.PI*2); ctx.fill(); }
+    }
 
     // ---- pressure tank between flywheel and piston chamber ----
+    if (show(300 + TANK_DX, 120)) {
     ctx.save(); ctx.translate(TANK_DX, 0);
     roundRect(300, 356, 120, 80, 26, COPPER, COPPER_D);
     for (const bx of [330, 390]) {
@@ -873,16 +2727,23 @@
     ctx.fillStyle = BRASS_L; ctx.fillRect(312, 362, 96, 5);
     ctx.fillStyle = BRASS;
     for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(316 + i*20, 424, 2.5, 0, Math.PI*2); ctx.fill(); }
+    drawSnowCap(310, 356, 100, 5);
 
     ctx.restore();
+    }
     // ---- pipe from the moved tank into the piston chamber (mirrored elbow) ----
+    if (show(LAY.VX + 20, 300 + TANK_DX - (LAY.VX + 20))) {
     ctx.strokeStyle = BRASS_D; ctx.lineWidth = 12; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(300+TANK_DX, 380); ctx.lineTo(410, 380); ctx.lineTo(410, 344); ctx.lineTo(LAY.VX+20, 344); ctx.stroke();
     ctx.strokeStyle = BRASS; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(300+TANK_DX, 380); ctx.lineTo(410, 380); ctx.lineTo(410, 344); ctx.lineTo(LAY.VX+20, 344); ctx.stroke();
+    drawSnowCap(410, 374, 20, 3);
+    drawSnowCap(LAY.VX+20, 338, 410 - (LAY.VX+20), 3);
+    }
 
     // ---- pressure gauge on the tank (even 10px offsets) ----
     const gx = 380 + TANK_DX, gy = 396, gr = 30;
+    if (show(gx - gr - 6, (gr + 6) * 2)) {
     ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(gx, gy, gr+6, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = BRASS;   ctx.beginPath(); ctx.arc(gx, gy, gr+2, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = CREAM;   ctx.beginPath(); ctx.arc(gx, gy, gr-4, 0, Math.PI*2); ctx.fill();
@@ -898,18 +2759,24 @@
     ctx.strokeStyle = '#a8171f'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ga)*(gr-9), gy + Math.sin(ga)*(gr-9)); ctx.stroke();
     ctx.fillStyle = BRASS; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI*2); ctx.fill();
+    }
 
     // ---- supports ----
+    if (show(LAY.FLY_X - 14, 28)) {
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.FLY_X-14, LAY.WY+20, 28, 432-(LAY.WY+20));
     ctx.fillStyle = IRON;   ctx.fillRect(LAY.FLY_X-8, LAY.WY+20, 16, 432-(LAY.WY+20));
+    }
     // Output-shaft bearing pedestal: the gear is mounted on this, not the wheel.
+    if (show(LAY.WX - 28, 56)) {
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.WX-16, LAY.WY+10, 32, 432-(LAY.WY+10));
     ctx.fillStyle = IRON;   ctx.fillRect(LAY.WX-10, LAY.WY+10, 20, 432-(LAY.WY+10));
     ctx.beginPath(); ctx.moveTo(LAY.WX-28, 432); ctx.lineTo(LAY.WX+28, 432);
     ctx.lineTo(LAY.WX+16, 402); ctx.lineTo(LAY.WX-16, 402); ctx.closePath();
     ctx.fillStyle = IRON; ctx.fill();
+    }
 
     // ---- flywheel (input shaft) ----
+    if (show(LAY.FLY_X - LAY.FLY_R, LAY.FLY_R * 2)) {
     ctx.save();
     ctx.translate(LAY.FLY_X, LAY.WY);
     ctx.rotate(flyAngle);
@@ -928,43 +2795,58 @@
       ctx.beginPath(); ctx.arc(Math.cos(a)*LAY.FLY_R, Math.sin(a)*LAY.FLY_R, 2.6, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
+    }
 
     // ---- non-circular gear pair: input shaft -> crank shaft ----
-    drawNonCircularGear(LAY.FLY_X, LAY.WY, 21, flyAngle, BRASS_D);
-    drawNonCircularGear(LAY.WX, LAY.WY, 21, -crankAngleFromWheel(flyAngle) + Math.PI/2, BRASS);
+    if (show(LAY.FLY_X - 21, 42))
+      drawNonCircularGear(LAY.FLY_X, LAY.WY, 21, flyAngle, BRASS_D);
+    if (show(LAY.WX - 21, 42))
+      drawNonCircularGear(LAY.WX, LAY.WY, 21, -crankAngleFromWheel(flyAngle) + Math.PI/2, BRASS);
     // crank arm on the output shaft
+    if (show(LAY.WX - 28, 56)) {
     ctx.strokeStyle = IRON; ctx.lineWidth = 8; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(LAY.WX, LAY.WY); ctx.lineTo(g.pinX, g.pinY); ctx.stroke();
     // bearing cap clamping the gear to the pedestal
     ctx.fillStyle = IRON;   ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 12, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = BRASS;  ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 9, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = IRON;   ctx.beginPath(); ctx.arc(LAY.WX, LAY.WY, 4, 0, Math.PI*2); ctx.fill();
+    }
 
     // ---- horizontal guide ----
+    if (show(256, 170)) {
     ctx.fillStyle = IRON; ctx.fillRect(256, LAY.GUIDE_Y-10, 170, 6); ctx.fillRect(256, LAY.GUIDE_Y+6, 170, 6);
     ctx.fillStyle = IRON_L; ctx.fillRect(256, LAY.GUIDE_Y-10, 170, 2); ctx.fillRect(256, LAY.GUIDE_Y+6, 170, 2);
+    drawSnowCap(256, LAY.GUIDE_Y-10, 170, 3);
+    }
 
     // ---- connecting rod (fixed length) ----
+    if (show(Math.min(g.pinX, g.crossX), Math.abs(g.crossX - g.pinX))) {
     ctx.strokeStyle = IRON; ctx.lineWidth = 13; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(g.pinX, g.pinY); ctx.lineTo(g.crossX, LAY.GUIDE_Y); ctx.stroke();
     ctx.strokeStyle = BRASS; ctx.lineWidth = 7;
     ctx.beginPath(); ctx.moveTo(g.pinX, g.pinY); ctx.lineTo(g.crossX, LAY.GUIDE_Y); ctx.stroke();
     ctx.strokeStyle = BRASS_L; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(g.pinX, g.pinY); ctx.lineTo(g.crossX, LAY.GUIDE_Y); ctx.stroke();
+    }
 
     // ---- crank pin + crosshead ----
+    if (show(Math.min(g.pinX, g.crossX) - 18, Math.max(g.pinX, g.crossX) - Math.min(g.pinX, g.crossX) + 18)) {
     ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(g.pinX, g.pinY, 9, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = BRASS_L; ctx.beginPath(); ctx.arc(g.pinX, g.pinY, 5, 0, Math.PI*2); ctx.fill();
     ctx.fillStyle = IRON;  ctx.fillRect(g.crossX-18, LAY.GUIDE_Y-9, 36, 18);
     ctx.fillStyle = BRASS; ctx.fillRect(g.crossX-14, LAY.GUIDE_Y-6, 28, 12);
     ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(g.crossX, LAY.GUIDE_Y, 5, 0, Math.PI*2); ctx.fill();
+    }
 
     // ---- conversion link ----
+    if (show(Math.min(g.crossX, LAY.VX), Math.abs(LAY.VX - g.crossX))) {
     ctx.strokeStyle = IRON; ctx.lineWidth = 10;
     ctx.beginPath(); ctx.moveTo(g.crossX, LAY.GUIDE_Y); ctx.lineTo(LAY.VX, g.sliderY); ctx.stroke();
     ctx.strokeStyle = BRASS; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.moveTo(g.crossX, LAY.GUIDE_Y); ctx.lineTo(LAY.VX, g.sliderY); ctx.stroke();
+    }
     // ---- yoke at the end of the reversed link ----
+    if (show(LAY.VX - 34, 68)) {
     const yokeY = g.sliderY;
     ctx.strokeStyle = IRON; ctx.lineWidth = 12; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(LAY.VX-34, yokeY); ctx.lineTo(LAY.VX+34, yokeY); ctx.stroke();
@@ -972,23 +2854,30 @@
     ctx.beginPath(); ctx.moveTo(LAY.VX-34, yokeY); ctx.lineTo(LAY.VX+34, yokeY); ctx.stroke();
     ctx.strokeStyle = '#120c07'; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.moveTo(LAY.VX-22, yokeY); ctx.lineTo(LAY.VX+22, yokeY); ctx.stroke();
+    }
 
     // ---- vertical guide + slider ----
+    if (show(LAY.VX - 24, 48)) {
     ctx.fillStyle = IRON; ctx.fillRect(LAY.VX-24, 352, 6, 118); ctx.fillRect(LAY.VX+18, 352, 6, 118);
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.VX-18, 352, 4, 118); ctx.fillRect(LAY.VX+14, 352, 4, 118);
     ctx.fillStyle = IRON;  ctx.fillRect(LAY.VX-16, g.sliderY-8, 32, 16);
     ctx.fillStyle = BRASS; ctx.fillRect(LAY.VX-12, g.sliderY-5, 24, 10);
     ctx.fillStyle = BRASS_D; ctx.beginPath(); ctx.arc(LAY.VX, g.sliderY, 4, 0, Math.PI*2); ctx.fill();
+    }
 
     // ---- piston rod, head and platform ----
+    if (show(LAY.VX - 20, 40)) {
     ctx.strokeStyle = IRON_L; ctx.lineWidth = 8;
     ctx.beginPath(); ctx.moveTo(LAY.VX, g.sliderY); ctx.lineTo(LAY.VX, g.platformY); ctx.stroke();
     ctx.fillStyle = IRON_L; ctx.fillRect(LAY.VX-17, g.headY-10, 34, 20);
     ctx.fillStyle = BRASS;  ctx.fillRect(LAY.VX-17, g.headY-4, 34, 8);
     ctx.fillStyle = BRASS_D; ctx.fillRect(LAY.VX-20, g.platformY, 40, 8);
     ctx.fillStyle = BRASS;   ctx.fillRect(LAY.VX-20, g.platformY, 40, 4);
+    drawSnowCap(LAY.VX-18, g.platformY, 36, 3.5);
+    }
 
     // ---- piston chamber ----
+    if (show(LAY.VX - 22, 44)) {
     roundRect(LAY.VX-20, 300, 40, 110, 6, 'rgba(36,26,16,0.40)', BRASS);
     ctx.fillStyle = 'rgba(36,26,16,0.25)'; ctx.fillRect(LAY.VX-14, 307, 28, 96);
     ctx.fillStyle = BRASS;
@@ -996,16 +2885,39 @@
     ctx.fillRect(LAY.VX-22, 372, 44, 8);
     ctx.fillRect(LAY.VX-18, 400, 36, 10);
     ctx.fillStyle = BRASS_L; ctx.fillRect(LAY.VX-17, 307, 5, 96);
+    drawSnowCap(LAY.VX-22, 298, 44, 4);
+    }
 
     // ---- steam puffs ----
     const t = performance.now()/1000;
-    for (let i = 0; i < 3; i++) {
+    if (show(LAY.VX - 60, 60)) for (let i = 0; i < 3; i++) {
       const u = (t*.5 + i*.33) % 1;
       ctx.globalAlpha = (1-u)*.35;
       ctx.fillStyle = '#eef3f2';
       ctx.beginPath(); ctx.arc(LAY.VX - 30 - u*24, 295 - u*40, 6 + u*12, 0, Math.PI*2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+
+    // ---- walkway platform, with a gap above the piston (in front of the machinery) ----
+    const gapL = LAY.VX - 30, gapR = LAY.VX + 30; // gap follows the centred piston
+    for (const [a, b] of [[GRID.walkL, gapL], [gapR, GRID.walkR]]) {
+      if (!show(a, b - a)) continue;
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(a, GRID.walkY, b-a, 10);
+      ctx.fillStyle = '#8a6d1d'; ctx.fillRect(a, GRID.walkY, b-a, 3);
+      drawSnowCap(a, GRID.walkY, b-a, 3.5);
+    }
+    ctx.fillStyle = '#c9a227';
+    if (show(gapL - 8, 8)) {
+      ctx.fillRect(gapL-8, GRID.walkY-4, 8, 6);
+      drawSnowCap(gapL-8, GRID.walkY-4, 8, 2.5);
+    }
+    if (show(gapR, 8)) {
+      ctx.fillRect(gapR, GRID.walkY-4, 8, 6);
+      drawSnowCap(gapR, GRID.walkY-4, 8, 2.5);
+    }
+
+    // ---- furnace at the bottom-left of the launcher ----
+    if (show(FURNACE.x, FURNACE.w)) drawFurnace();
 
     ctx.restore();
   }
@@ -1026,6 +2938,7 @@
     ctx.fillRect(LAY.VX-22, 298, 44, 3);
     ctx.fillRect(LAY.VX-20, 300, 2, 110);
     ctx.fillRect(LAY.VX+18, 300, 2, 110);
+    drawSnowCap(LAY.VX-22, 298, 44, 4);
     ctx.restore();
   }
   function launcherSurfaceY(x) {
@@ -1041,47 +2954,316 @@
       right: (GRID.walkR + (LAUNCHER_FOCUS_STEP + 1) * GRID.stairW) * k + offsetX,
     };
   }
+  function furnaceMouthScreen() {
+    const { k, offsetX, offsetY } = launcherTransform();
+    return {
+      x: (FURNACE.x + FURNACE.w / 2) * k + offsetX,
+      y: (FURNACE.y + FURNACE.h - 18) * k + offsetY
+    };
+  }
+  function updateFurnace(dt) {
+    const dtSec = dt / 60;
+    for (let i = furnaceItems.length - 1; i >= 0; i--) {
+      const item = furnaceItems[i];
+      item.t += dtSec;
+      if (item.t >= item.delay + item.duration) {
+        furnaceBoost += 5;
+        furnaceItems.splice(i, 1);
+      }
+    }
+  }
+  function drawFurnacePapers() {
+    if (!furnaceItems.length) return;
+    const baseSize = 24;
+    for (const item of furnaceItems) {
+      if (item.t < item.delay) continue;
+      const u = Math.min(1, (item.t - item.delay) / item.duration);
+      const x = item.sx + (item.tx - item.sx) * u;
+      const y = item.sy + (item.ty - item.sy) * u - Math.sin(u * Math.PI) * 34;
+      const size = baseSize * (1 - 0.35 * u);
+      const img = collectibleImages[item.type][Math.floor(performance.now() / 125 + item.phase) % COLLECTIBLE_FRAMES];
+      if (!img.complete || !img.naturalWidth) continue;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(u * Math.PI * 2);
+      ctx.globalAlpha = 1 - 0.15 * u;
+      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      ctx.restore();
+    }
+  }
+  // Two cages over the left and right halves of the walkway where the flock
+  // roams. Drawn after the birds so the bars sit in front of them; the player
+  // is drawn later still, in front of the cages.
+  function drawLauncherCages(k, ox, oy) {
+    if (!hasUpgrade('birdcage')) return;
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.scale(k, k);
+    const topY = GRID.walkY - 32, bottomY = GRID.walkY + 2;
+    const gapL = LAY.VX - 30, gapR = LAY.VX + 30;
+    const cages = [
+      [GRID.walkL, gapL],
+      [gapR, GRID.walkR]
+    ];
+    for (const [a, b] of cages) {
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#2b2830';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(a, bottomY);
+      ctx.lineTo(a, topY + 6);
+      ctx.quadraticCurveTo(a, topY, a + 6, topY);
+      ctx.lineTo(b - 6, topY);
+      ctx.quadraticCurveTo(b, topY, b, topY + 6);
+      ctx.lineTo(b, bottomY);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(43, 40, 48, 0.85)';
+      ctx.lineWidth = 1.2;
+      for (let x = a + 16; x < b - 4; x += 16) {
+        ctx.beginPath(); ctx.moveTo(x, topY + 2); ctx.lineTo(x, bottomY); ctx.stroke();
+      }
+      // Horizontal cage bars across the middle of each cage.
+      const barGap = (bottomY - topY) / 3;
+      for (const barY of [topY + barGap, topY + barGap * 2]) {
+        ctx.beginPath(); ctx.moveTo(a + 2, barY); ctx.lineTo(b - 2, barY); ctx.stroke();
+      }
+      ctx.strokeStyle = '#c9a227';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(a + 2, bottomY - 1); ctx.lineTo(b - 2, bottomY - 1); ctx.stroke();
+      drawSnowCap(a, topY, b - a, 2.5);
+    }
+    ctx.restore();
+  }
   function drawLauncherView() {
     drawSkyAndClouds();
     drawGroundStrip();
     const { k, offsetX, offsetY } = launcherTransform();
+    drawAirlinerPile(k, offsetX, offsetY);
+    drawStoredSpacePile(k, offsetX, offsetY);
     drawLauncherAssembly(k, offsetX, offsetY);
     // Jonathan walks along the platform; the piston is his launchpad.
     // Once in position he rides the pad up and down with the piston.
     const baseY = aiming ? launcherPlatform().y : launcherSurfaceY(player.x);
     const feetY = baseY - player.jumpH;
+    if (aiming) drawTetheredFlock(player.x, feetY - 70, -1);
+    else drawLauncherBirds();
+    drawLauncherCages(k, offsetX, offsetY);
+    drawLauncherEggs(k, offsetX, offsetY);
     drawPlayer(86, player.x, player.facing, player.jumpH, player.walking, player.airborne, feetY);
     drawPistonChamberFront(k, offsetX, offsetY);
+    drawFurnacePapers();
     drawWeatherFront();
     drawVignette(.5);
   }
 
-  // Room 1 is the small-upgrade shop: a 4x4 wall of shelves, one box each.
-  // The placeholder metadata is replaced when real upgrades/assets arrive.
-  const UPGRADE_BOXES = Array.from({ length: 16 }, (_, i) => ({
-    name: `Upgrade ${i+1}`,
-    desc: 'A small upgrade. Details to come.',
-    color: ['Gold', 'Red', 'Green', 'White'][Math.floor(i/4)],
-    icon: `upgrades/upgrade-${i+1}.png`,
+  // Room 1 is the shop: a 4x4 wall of shelves, one box per upgrade.
+  // Category names are deliberately not shown.
+  const UPGRADE_CATEGORIES = [
+    { name: 'Birds', iconBase: 1, upgrades: [
+      {
+        id: 'grass', name: 'Grass', price: 10, available: true,
+        desc: 'Geese love grazing.'
+      },
+      {
+        id: 'clover', name: 'Clover', price: 10, available: true,
+        desc: 'The fowl\'s favourite.'
+      },
+      {
+        id: 'worm', name: 'Worm', price: 10, available: true,
+        desc: 'Wrigglers for robins.'
+      },
+      {
+        id: 'mouse', name: 'Mouse', price: 10, available: true,
+        desc: 'Breakfast for barn owls.'
+      },
+      {
+        id: 'birdcage', name: 'Birdcage', price: 20, available: true,
+        desc: 'Stops birds escaping after each flight.'
+      },
+      {
+        id: 'feed-birds', name: 'Birdfeed', price: 10, available: true,
+        desc: 'Increase bird stamina.'
+      },
+      {
+        id: 'partridge', name: 'Partridge in a pear tree', price: 30, available: true,
+        desc: 'When walking back to base after a flight, partridges have a chance of appearing in the trees.'
+      },
+      {
+        id: 'bird-brain', name: 'Bird brain', price: 40, available: true,
+        desc: 'Release all your birds into the shop. They wander both shop rooms, peck at the floor and take short flights. They may lay eggs between flights for you to collect; collected eggs stay with the launcher birds and hatch after one or two flights into a new bird.'
+      },
+    ]},
+    { name: 'Launcher', iconBase: 5, upgrades: [
+      { id: 'pressure-valve', name: 'Pressure Valve', desc: 'Coming soon.' },
+      { id: 'extra-piston', name: 'Extra Piston', desc: 'Coming soon.' },
+      { id: 'copper-coil', name: 'Copper Coil', desc: 'Coming soon.' },
+      { id: 'steam-vent', name: 'Steam Vent', desc: 'Coming soon.' },
+    ]},
+    { name: 'Shop', iconBase: 9, upgrades: [
+      { id: 'shop-bell', name: 'Shop Bell', desc: 'Coming soon.' },
+      { id: 'warm-welcome', name: 'Warm Welcome', desc: 'Coming soon.' },
+      { id: 'extra-shelf', name: 'Extra Shelf', desc: 'Coming soon.' },
+      { id: 'candy-jar', name: 'Candy Jar', desc: 'Coming soon.' },
+    ]},
+  ];
+  const UPGRADE_BOXES = [];
+  UPGRADE_CATEGORIES.forEach(cat => cat.upgrades.forEach((u, ui) => {
+    UPGRADE_BOXES.push({
+      ...u,
+      category: cat.name,
+      available: !!u.available,
+      icon: u.icon || `upgrades/upgrade-${cat.iconBase + (ui % 4)}.png`,
+      owned: false,
+    });
   }));
+  function hasUpgrade(id) { return UPGRADE_BOXES.some(b => b.id === id && b.owned); }
   const upgradeImages = UPGRADE_BOXES.map(b => { const img = new Image(); img.src = b.icon; return img; });
-  let shopRoom = 0, shopBoxRects = [], upgradeModalOpen = false;
+  let shopRoom = 0, shopBoxRects = [], upgradeModalOpen = false, currentUpgradeItem = null;
   function openUpgradeModal(item) {
     if (!item) return;
+    currentUpgradeItem = item;
     upgradeModalOpen = true;
+    const isUpgrade = UPGRADE_BOXES.includes(item);
     $('upgrade-icon').src = item.icon;
     $('upgrade-title').textContent = item.name;
     $('upgrade-desc').textContent = item.desc;
+    $('upgrade-price-row').classList.toggle('hidden', !isUpgrade || !item.available);
+    $('upgrade-price').textContent = item.available ? `$${item.price}` : '';
+    $('upgrade-cash').textContent = `YOUR CASH: $${cash}`;
     $('upgrade-owned').classList.toggle('hidden', !item.owned);
     $('upgrade-owned-check').checked = !!item.owned;
+    const buy = $('upgrade-buy');
+    if (item.owned) {
+      buy.classList.add('hidden');
+    } else if (!item.available) {
+      buy.classList.remove('hidden');
+      buy.disabled = true;
+      buy.textContent = 'COMING SOON';
+    } else {
+      buy.classList.remove('hidden');
+      buy.disabled = cash < item.price;
+      buy.textContent = cash >= item.price ? `BUY · $${item.price}` : `NEED $${item.price - cash} MORE`;
+    }
     $('upgrade-modal').classList.remove('hidden');
   }
   function closeUpgradeModal() {
     upgradeModalOpen = false;
+    currentUpgradeItem = null;
     $('upgrade-modal').classList.add('hidden');
   }
   $('upgrade-close').addEventListener('click', closeUpgradeModal);
   $('upgrade-modal').addEventListener('click', e => { if (e.target === $('upgrade-modal')) closeUpgradeModal(); });
+  function buyUpgrade() {
+    const item = currentUpgradeItem;
+    if (!item || item.owned || !item.available || cash < item.price) return;
+    cash -= item.price;
+    item.owned = true;
+    if (item.id === 'bird-brain') releaseBirdsToShop();
+    saveGame();
+    openUpgradeModal(item);
+  }
+  $('upgrade-buy').addEventListener('click', buyUpgrade);
+  function paperCount(type) {
+    let n = 0;
+    for (const t of paperBank) if (t === type) n++;
+    return n;
+  }
+  function sellOfferTotal() {
+    let total = 0;
+    for (const type of PAPER_TYPES) total += paperCount(type) * (paperPrices[type] || 0);
+    return total;
+  }
+  function openSellDialogue() {
+    if (!paperBank.length) return;
+    sellModalOpen = true;
+    $('sell-speech').textContent = SELL_GREETINGS[Math.floor(Math.random() * SELL_GREETINGS.length)];
+    const list = $('sell-list');
+    list.innerHTML = '';
+    const rows = [];
+    for (const type of PAPER_TYPES) {
+      const count = paperCount(type);
+      const price = paperPrices[type] || 0;
+      const row = document.createElement('div');
+      row.className = 'sell-row' + (count ? '' : ' zero');
+      const img = document.createElement('img');
+      img.className = 'sell-sprite';
+      img.alt = '';
+      const first = collectibleImages[type][0];
+      if (first && first.src) img.src = first.src;
+      const name = document.createElement('span');
+      name.className = 'sell-name';
+      name.textContent = COLLECTIBLE_NAMES[type] || type;
+      const dots = document.createElement('span');
+      dots.className = 'sell-dots';
+      const countEl = document.createElement('span');
+      countEl.className = 'sell-count';
+      countEl.textContent = `×${count}`;
+      const priceEl = document.createElement('span');
+      priceEl.className = 'sell-price';
+      priceEl.textContent = `$${price} each`;
+      const subEl = document.createElement('span');
+      subEl.className = 'sell-subtotal';
+      subEl.textContent = `$${count * price}`;
+      row.append(img, name, dots, countEl, priceEl, subEl);
+      list.appendChild(row);
+      rows.push({ type, img });
+    }
+    $('sell-total').textContent = `$${sellOfferTotal()}`;
+    $('sell-modal').classList.remove('hidden');
+    const tick = now => {
+      if (!sellModalOpen) return;
+      const frame = Math.floor(now / 125) % COLLECTIBLE_FRAMES;
+      for (const row of rows) {
+        const nextSrc = collectibleImages[row.type][frame] && collectibleImages[row.type][frame].src;
+        if (nextSrc && row.img.getAttribute('src') !== nextSrc) row.img.setAttribute('src', nextSrc);
+      }
+      sellRAF = requestAnimationFrame(tick);
+    };
+    sellRAF = requestAnimationFrame(tick);
+  }
+  function closeSellDialogue() {
+    if (!sellModalOpen) return;
+    sellModalOpen = false;
+    cancelAnimationFrame(sellRAF);
+    $('sell-modal').classList.add('hidden');
+  }
+  function sellAllPaper() {
+    const n = paperBank.length;
+    if (!n) { closeSellDialogue(); return; }
+    const earned = sellOfferTotal();
+    cash += earned;
+    paperBank.length = 0;
+    shopNotice = `Sold ${n} paper for $${earned}`;
+    shopNoticeUntil = performance.now() + 2400;
+    closeSellDialogue();
+    saveGame();
+  }
+  $('sell-confirm').addEventListener('click', sellAllPaper);
+  $('sell-close').addEventListener('click', closeSellDialogue);
+  $('sell-modal').addEventListener('click', e => { if (e.target === $('sell-modal')) closeSellDialogue(); });
+  function makeShopBird(type, room) {
+    return {
+      type,
+      room: room === 1 ? 1 : 0,
+      x: 70 + Math.random() * (W - 140),
+      y: 0,
+      dir: Math.random() < 0.5 ? -1 : 1,
+      state: 'walk',
+      timer: 80 + Math.random() * 180,
+      flyDur: 60,
+      phase: Math.random() * 6.28
+    };
+  }
+  function releaseBirdsToShop() {
+    const released = flock.map(b => b.type);
+    flock.length = 0;
+    activeBirds = 0;
+    for (const type of released) {
+      const room = shopBirds.length % 2;
+      shopBirds.push(makeShopBird(type, room));
+    }
+  }
   function drawShopOwner(x, feetY) {
     ctx.save(); ctx.translate(x, feetY);
     ctx.fillStyle = '#2f4a3a';
@@ -1106,50 +3288,180 @@
     ctx.fillText(label, x+38, GROUND-140);
   }
   function drawShopShelves() {
-    const X0 = 150, Y0 = 88, COL = 72, ROW = 66;
-    const frameBottom = Y0 + 3*ROW + 62;
+    // Raised so the bottom shelf clears Jonathan's head (his sprite top is y=314),
+    // and shifted right with the shopkeeper's counter.
+    const X0 = 198, Y0 = 48, COL = 72, ROW = 66, COLS = 4;
+    const rows = Math.ceil(UPGRADE_BOXES.length / COLS);
+    const frameBottom = Y0 + (rows - 1)*ROW + 62;
     // frame
     ctx.fillStyle = '#3a2416';
     ctx.fillRect(X0-8, Y0-8, 8, frameBottom-(Y0-8));
-    ctx.fillRect(X0 + 4*COL, Y0-8, 8, frameBottom-(Y0-8));
+    ctx.fillRect(X0 + COLS*COL, Y0-8, 8, frameBottom-(Y0-8));
     shopBoxRects = [];
-    for (let row = 0; row < 4; row++) {
-      for (let col = 0; col < 4; col++) {
-        const i = row*4 + col;
-        const cx = X0 + col*COL + COL/2;
-        const shelfY = Y0 + row*ROW + 50;
-        // plank + bracket
-        ctx.fillStyle = '#5a3a20'; ctx.fillRect(cx-32, shelfY, 64, 8);
-        ctx.fillStyle = '#3a2416'; ctx.fillRect(cx-32, shelfY+8, 64, 4);
-        ctx.fillRect(cx-24, shelfY+8, 5, 8);
-        ctx.fillRect(cx+19, shelfY+8, 5, 8);
-        // box
-        const img = upgradeImages[i];
-        if (img.complete && img.naturalWidth) ctx.drawImage(img, cx-24, shelfY-48, 48, 48);
-        else { ctx.fillStyle = '#c9a227'; ctx.fillRect(cx-24, shelfY-48, 48, 48); }
-        shopBoxRects.push({ x: cx-24, y: shelfY-48, w: 48, h: 48, i });
-      }
+    for (let i = 0; i < UPGRADE_BOXES.length; i++) {
+      const row = Math.floor(i / COLS), col = i % COLS;
+      const cx = X0 + col*COL + COL/2;
+      const shelfY = Y0 + row*ROW + 50;
+      // plank + bracket
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(cx-32, shelfY, 64, 8);
+      ctx.fillStyle = '#3a2416'; ctx.fillRect(cx-32, shelfY+8, 64, 4);
+      ctx.fillRect(cx-24, shelfY+8, 5, 8);
+      ctx.fillRect(cx+19, shelfY+8, 5, 8);
+      // box
+      const img = upgradeImages[i];
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, cx-24, shelfY-48, 48, 48);
+      else { ctx.fillStyle = '#c9a227'; ctx.fillRect(cx-24, shelfY-48, 48, 48); }
+      shopBoxRects.push({ x: cx-24, y: shelfY-48, w: 48, h: 48, i });
     }
   }
   const suitImage = new Image();
   suitImage.src = 'christmas-man-suit.png';
+  const lightningSuitImage = new Image();
+  lightningSuitImage.src = 'lightning-man-suit.png';
   const SUIT_ITEM = {
     name: 'Christmas Man Suit',
     desc: 'A festive, felt-and-fur winter getup, styled after the outfit worn by The Christmas Man. Due to a mixup on the compliance side form and a subsequent misunderstanding by the manufacturer on the topic of international arms trading, this suit has no sleeves.',
     icon: 'christmas-man-suit.png',
     owned: true,
   };
-  let suitRect = null;
+  const LIGHTNING_SUIT_ITEM = {
+    name: 'Lightning Man Suit',
+    desc: 'A crackling electric-blue outfit styled after The Lightning Man. Bright enough to be seen from the North Pole, and fast enough to arrive before the thunder.',
+    icon: 'lightning-man-suit.png',
+    owned: true,
+  };
+  let suitRects = [];
   function drawSuitWall() {
-    suitRect = null;
-    if (!suitImage.complete || !suitImage.naturalWidth) return;
+    suitRects = [];
     // Four outfit slots, evenly spaced across the wall.
     const slots = 4, slotW = 120, gap = 40;
     const total = slots*slotW + (slots-1)*gap;
     const x0 = (W - total) / 2;
-    const h = slotW * suitImage.naturalHeight / suitImage.naturalWidth;
-    ctx.drawImage(suitImage, x0, 90, slotW, h);
-    suitRect = { x: x0, y: 90, w: slotW, h };
+    // The lightning suit source is wider, so it needs a wider draw to keep its
+    // hanger the same on-screen size as the Christmas suit's hanger (their
+    // wooden hanger spans 238px of 1624 vs 262px of 1295 in the source art).
+    const suits = [
+      { img: suitImage, item: SUIT_ITEM, hangerScale: 1 },
+      { img: lightningSuitImage, item: LIGHTNING_SUIT_ITEM, hangerScale: 1.38 },
+    ];
+    suits.forEach(({ img, item, hangerScale }, i) => {
+      if (!img.complete || !img.naturalWidth) return;
+      const x = x0 + i*(slotW + gap);
+      const drawW = slotW * hangerScale;
+      const h = drawW * img.naturalHeight / img.naturalWidth;
+      ctx.drawImage(img, x, 90, drawW, h);
+      suitRects.push({ x, y: 90, w: drawW, h, item });
+    });
+  }
+  function drawEgg(x, feetY, scale = 1) {
+    ctx.save(); ctx.translate(x, feetY); ctx.scale(scale, scale);
+    ctx.fillStyle = '#fff8e7';
+    ctx.beginPath(); ctx.ellipse(0, -8, 7, 9, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#d9c89a'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#e8d7a8';
+    for (const [dx, dy] of [[-2,-11],[3,-8],[-3,-5],[2,-4]]) {
+      ctx.beginPath(); ctx.arc(dx, dy, 1.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawLauncherEggs(k, ox, oy, range = null) {
+    for (let i = 0; i < launcherEggs.length; i++) {
+      const leftSide = i % 2 === 0;
+      const slot = Math.floor(i / 2) % 4;
+      const gx = leftSide ? GRID.walkL + 34 + slot * 22 : GRID.walkR - 34 - slot * 22;
+      if (range && (gx < range.minX || gx > range.maxX)) continue;
+      drawEgg(gx * k + ox, GRID.walkY * k + oy, Math.max(0.7, k * 1.1));
+    }
+  }
+  function updateShopBirds(dt) {
+    for (const bird of shopBirds) {
+      bird.timer -= dt;
+      if (bird.state === 'fly') {
+        bird.x = Math.max(30, Math.min(W - 30, bird.x + bird.dir * 2.4 * dt));
+        const u = 1 - Math.max(0, bird.timer) / bird.flyDur;
+        bird.y = -Math.sin(Math.max(0, Math.min(1, u)) * Math.PI) * 68;
+        if (bird.timer <= 0) { bird.y = 0; bird.state = 'walk'; bird.timer = 90 + Math.random() * 180; }
+      } else if (bird.state === 'peck') {
+        bird.x = Math.max(30, Math.min(W - 30, bird.x + bird.dir * 0.25 * dt));
+        if (bird.timer <= 0) { bird.state = 'walk'; bird.timer = 70 + Math.random() * 160; }
+      } else {
+        bird.x += bird.dir * 0.9 * dt;
+        if (bird.x < 40) { bird.x = 40; bird.dir = 1; }
+        else if (bird.x > W - 40) { bird.x = W - 40; bird.dir = -1; }
+        if (bird.timer <= 0) {
+          const r = Math.random();
+          if (r < 0.4) { bird.state = 'peck'; bird.timer = 30 + Math.random() * 30; }
+          else if (r < 0.65) { bird.state = 'fly'; bird.timer = bird.flyDur = 55 + Math.random() * 40; }
+          else { bird.timer = 80 + Math.random() * 180; }
+        }
+      }
+    }
+  }
+  function drawShopBirds(room) {
+    if (!shopBirds.length) return;
+    const time = performance.now() / 1000;
+    const size = 32 * 0.8;
+    for (let i = 0; i < shopBirds.length; i++) {
+      const bird = shopBirds[i];
+      if (bird.room !== room) continue;
+      const img = collectibleImages[bird.type][Math.floor(time * 8 + i) % COLLECTIBLE_FRAMES];
+      if (!img.complete || !img.naturalWidth) continue;
+      const peckAngle = bird.state === 'peck'
+        ? 0.35 * Math.sin((1 - Math.max(0, Math.min(1, bird.timer / 45))) * Math.PI)
+        : 0;
+      ctx.save();
+      ctx.translate(bird.x, GROUND + bird.y);
+      ctx.scale(bird.dir < 0 ? -1 : 1, 1);
+      ctx.rotate(peckAngle);
+      ctx.drawImage(img, -size / 2, -size, size, size);
+      ctx.restore();
+    }
+  }
+  function drawShopEggs(room) {
+    for (const egg of shopEggs) {
+      if (egg.room !== room) continue;
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
+      ctx.save();
+      ctx.fillStyle = `rgba(255,241,196,${0.12 + pulse * 0.1})`;
+      ctx.beginPath(); ctx.ellipse(egg.x, GROUND - 4, 16, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      drawEgg(egg.x, GROUND, 1.2);
+    }
+  }
+  function collectShopEggs() {
+    for (let i = shopEggs.length - 1; i >= 0; i--) {
+      const egg = shopEggs[i];
+      if (egg.room !== shopRoom) continue;
+      if (Math.abs(player.x - egg.x) < 32) {
+        shopEggs.splice(i, 1);
+        launcherEggs.push({ type: egg.type, flightsLeft: Math.random() < 0.5 ? 1 : 2 });
+        shopNotice = 'Egg collected — it will hatch after 1 or 2 flights';
+        shopNoticeUntil = performance.now() + 2400;
+        saveGame();
+      }
+    }
+  }
+  function spawnShopEggs() {
+    if (!hasUpgrade('bird-brain') || !shopBirds.length) return;
+    for (const bird of shopBirds) {
+      if (shopEggs.length >= 8) break;
+      if (Math.random() < 0.3) {
+        shopEggs.push({ type: bird.type, room: bird.room, x: 60 + Math.random() * (W - 120) });
+      }
+    }
+  }
+  function advanceLauncherEggs() {
+    if (!hasUpgrade('birdcage')) return;
+    for (let i = launcherEggs.length - 1; i >= 0; i--) {
+      launcherEggs[i].flightsLeft--;
+      if (launcherEggs[i].flightsLeft <= 0) {
+        const type = launcherEggs[i].type;
+        launcherEggs.splice(i, 1);
+        addFlockBird(type);
+        shopNotice = 'An egg hatched into a new bird!';
+        shopNoticeUntil = performance.now() + 2400;
+      }
+    }
   }
   function drawShopInterior() {
     ctx.fillStyle = '#3a2416'; ctx.fillRect(0,0,W,GROUND);
@@ -1165,11 +3477,11 @@
       drawShopShelves();
 
       // Counter and shop owner.
-      ctx.fillStyle = '#3a2416'; ctx.fillRect(448, GROUND-72, 180, 72);
-      ctx.fillStyle = '#5a3a20'; ctx.fillRect(440, GROUND-82, 196, 14);
-      drawShopOwner(540, GROUND-82);
+      ctx.fillStyle = '#3a2416'; ctx.fillRect(SHOP_COUNTER_LEFT + 8, GROUND-72, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT - 16, 72);
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(SHOP_COUNTER_LEFT, GROUND-82, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT, 14);
+      drawShopOwner(SHOP_OWNER_X, GROUND-82);
       // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
-      const sx = 540, sy = GROUND - 250;
+      const sx = SHOP_OWNER_X, sy = GROUND - 250;
       ctx.strokeStyle = '#8a7350'; ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(sx-36, sy); ctx.lineTo(sx-36, sy-16);
@@ -1188,6 +3500,8 @@
       drawSuitWall();
     }
 
+    drawShopEggs(shopRoom);
+    drawShopBirds(shopRoom);
     drawPlayer(86);
     ctx.textAlign = 'start';
   }
@@ -1200,21 +3514,22 @@
     setTimeout(() => {
       fn();
       f.style.opacity = 0;
-      setTimeout(() => { transitioning = false; }, 380);
-    }, 380);
+      setTimeout(() => { transitioning = false; }, SCENE_FADE_MS);
+    }, SCENE_FADE_MS);
   }
-  function enterHub(walkIn) {
+  function enterHub(walkIn, localX) {
     scene = walkIn ? 'intro' : 'hub';
-    player.x = walkIn ? -40 : W/2;
+    const px = localX != null ? Math.max(40, Math.min(W - 40, localX)) : (walkIn ? -40 : W/2);
+    player.x = px;
     player.facing = 1; player.walking = walkIn;
-    player.jumpH = 0; player.jumpV = 0; player.airborne = false;
+    player.jumpH = localX != null ? floorHeightAt(px) : 0;
+    player.jumpV = 0; player.airborne = false;
     aiming = false; active = false;
     cameraX = 0; cameraY = 0;
     themeAllowed = false;
     stopTheme();
     stopWind(); // fades out once the flight is over
-    stopHubAmbience();
-    startHubAmbience();
+    startHubAmbience(true);
     updateHud();
   }
   // ---- Shop: walk in, chat with the owner, click the wall items ----------
@@ -1224,12 +3539,14 @@
   const SPEAKERS = { 'shop-owner': 'Shop Owner', jc: 'Jonathan Christmas' };
 
   function enterShop() {
+    stopHubAmbience(); // fades out with the screen transition
     fadeTo(() => {
       scene = 'shop';
       shopRoom = 0;
+      shopChatThisVisit = false;
       closeUpgradeModal();
-      stopHubAmbience();
-      shopTheme.play().catch(() => {}); // resumes where it was paused
+      closeSellDialogue();
+      playAudioFaded(shopTheme, SHOP_THEME_VOLUME); // resumes where it was paused
       player.facing = 1; player.walking = false;
       player.jumpH = 0; player.jumpV = 0; player.airborne = false;
       player.x = SHOP_EXIT_X + 10; // just to the right of the door
@@ -1239,10 +3556,11 @@
   }
   function exitShop() {
     closeDialogue();
+    fadeOutAudio(shopTheme);
     fadeTo(() => {
       scene = 'hub';
       shopTheme.pause(); // keeps its position for the next visit
-      startHubAmbience();
+      startHubAmbience(true);
       // Back outside the shop, facing right, just past the door.
       player.x = SHOP_DOOR_RIGHT + 23; player.facing = 1;
       player.walking = false;
@@ -1251,6 +3569,7 @@
     });
   }
   const touchingShopDoor = () => player.x >= SHOP_DOOR_LEFT && player.x <= SHOP_DOOR_RIGHT;
+  const atShopCounter = () => shopRoom === 0 && player.x >= SHOP_COUNTER_LEFT && player.x <= SHOP_COUNTER_RIGHT;
   function pickAmbientLines() {
     const list = (dialogueData && dialogueData.ambient) || [];
     if (!list.length) return [];
@@ -1263,10 +3582,23 @@
     return Array.isArray(entry) ? entry : [entry];
   }
   function startShopDialogue() {
+    if (shopChatThisVisit) return;
+    shopChatThisVisit = true;
     let lines;
     if (!shopWelcomePlayed) { shopWelcomePlayed = true; lines = (dialogueData && dialogueData.welcome) || []; }
     else lines = pickAmbientLines();
     openDialogue(lines);
+  }
+  function talkToShopkeeper() {
+    if (shopRoom !== 0 || dialogueOpen || sellModalOpen || !atShopCounter()) return;
+    // Selling is its own dialogue and does not count as the visit's chat.
+    if (paperBank.length > 0) { openSellDialogue(); return; }
+    if (shopChatThisVisit) {
+      shopNotice = 'You have already chatted with the shopkeeper this visit.';
+      shopNoticeUntil = performance.now() + 2000;
+      return;
+    }
+    startShopDialogue();
   }
   function openDialogue(lines, onClose = null) {
     if (!lines || !lines.length) return;
@@ -1312,6 +3644,7 @@
     if (scene === 'launcher' && aiming) return; // on the pad, Space launches instead
     player.airborne = true;
     player.jumpV = 11;
+    player.jumpStart = performance.now(); // restart the jump sheet from frame 0
   }
   function updateHub(dt) {
     const speed = 2.6;
@@ -1334,23 +3667,28 @@
     const towardPlatform = gx < GRID.walkL ? move > 0 : gx > GRID.walkR ? move < 0 : false;
     if (step != null && towardPlatform && step <= LAUNCHER_ENTER_STEP) { enterLauncher(gx < GRID.walkL ? -1 : 1); return; }
   }
+  function showLauncherFocus(localX, side = -1) {
+    scene = 'launcher';
+    aiming = false; // must walk onto the piston launchpad first
+    padLocked = false;
+    powerLevel = 0; flyAngle = 0; flySpeed = 0;
+    santa.fuel = staminaMax(); // fresh run: full stamina
+    cameraX = 0; cameraY = 0;
+    const { k, offsetX } = launcherTransform();
+    const edges = launcherWalkEdges();
+    const defaultX = stairCenterX(side, LAUNCHER_FOCUS_STEP) * k + offsetX;
+    player.x = localX != null ? Math.max(edges.left, Math.min(edges.right, localX)) : defaultX;
+    player.facing = localX != null ? (localX < W/2 ? 1 : -1) : (side < 0 ? 1 : -1);
+    player.walking = false;
+    player.jumpH = 0; player.jumpV = 0; player.airborne = false;
+    startHubAmbience(true); // keeps playing, or fades in if arriving here after a flight
+    startWind(); // fades in over the focus view
+    updateHud();
+  }
   function enterLauncher(side = -1) {
     themeAllowed = false;
     stopTheme();
-    fadeTo(() => {
-      scene = 'launcher';
-      aiming = false; // must walk onto the piston launchpad first
-      padLocked = false;
-      powerLevel = 0; flyAngle = 0; flySpeed = 0;
-      santa.fuel = 100; // fresh run: don't carry the last flight's fuel
-      const { k, offsetX, offsetY } = launcherTransform();
-      const gx = stairCenterX(side, LAUNCHER_FOCUS_STEP);
-      player.x = gx * k + offsetX; player.facing = side < 0 ? 1 : -1; // face the platform
-      player.walking = false;
-      player.jumpH = 0; player.jumpV = 0; player.airborne = false;
-      startWind(); // fades in over the focus view
-      updateHud();
-    });
+    fadeTo(() => showLauncherFocus(null, side));
   }
   function exitLauncher(dir = -1) {
     aiming = false; // no launching while we fade out
@@ -1367,22 +3705,25 @@
       player.jumpH = floorHeightAt(player.x); player.jumpV = 0; player.airborne = false;
       themeAllowed = false;
       stopTheme();
-      stopHubAmbience();
-      startHubAmbience();
+      startHubAmbience(true);
       updateHud();
     });
   }
-  function enterSleighArea() {
-    fadeTo(() => {
-      scene = 'sleigh';
-      cameraX = 0; cameraY = 0;
-      player.x = stairCenterX(1, LAUNCHER_ENTER_STEP) * HUB_K + SLEIGH_OX;
-      player.facing = 1;
-      player.jumpH = floorHeightAt(player.x, SLEIGH_OX); player.jumpV = 0; player.airborne = false;
-      themeAllowed = false;
-      stopTheme();
-      updateHud();
-    });
+  function showSleighArea(localX) {
+    scene = 'sleigh';
+    cameraX = 0; cameraY = 0;
+    const defaultX = stairCenterX(1, LAUNCHER_ENTER_STEP) * HUB_K + SLEIGH_OX;
+    const px = localX != null ? Math.max(30, Math.min(W - 30, localX)) : defaultX;
+    player.x = px;
+    player.facing = 1;
+    player.jumpH = floorHeightAt(px, SLEIGH_OX); player.jumpV = 0; player.airborne = false;
+    themeAllowed = false;
+    stopTheme();
+    startHubAmbience(true);
+    updateHud();
+  }
+  function enterSleighArea(localX) {
+    fadeTo(() => showSleighArea(localX));
   }
   function touchingLaunchpad() {
     const { k, offsetX } = launcherTransform();
@@ -1393,10 +3734,28 @@
     if (scene !== 'launcher' || aiming || active || player.airborne || !touchingLaunchpad()) return;
     aiming = true;
     padLocked = true;
+    stopHubAmbience(); // fades out as he mounts the launchpad
     // Centre him on the piston, same as the flight start position.
     const { k, offsetX } = launcherTransform();
     player.x = LAY.VX * k + offsetX;
     powerLevel = 0; flyAngle = 0; flySpeed = 0;
+    maxBoostUntil = 0;
+    resetBirdFatigue();
+    // Send every collected paper item into the furnace; each arriving item
+    // offsets the boost meter by 5%.
+    furnaceItems.length = 0;
+    furnaceBoost = 0;
+    const mouth = furnaceMouthScreen();
+    const startX = player.x, startY = launcherPlatform().y - 72;
+    const n = paperBank.length;
+    const stagger = n > 1 ? Math.min(0.16, 0.9 / (n - 1)) : 0;
+    for (let i = 0; i < n; i++) {
+      furnaceItems.push({
+        type: paperBank[i],
+        sx: startX, sy: startY, tx: mouth.x, ty: mouth.y,
+        delay: i * stagger, t: 0, duration: 0.36, phase: i * 1.7
+      });
+    }
     startLaunchTheme();
   }
   function updateLauncher(dt) {
@@ -1426,7 +3785,10 @@
     if (!onPad && aiming && !active) {
       aiming = false;
       padLocked = false;
+      furnaceItems.length = 0;
+      furnaceBoost = 0;
       stopLaunchTheme();
+      startHubAmbience(true);
     }
     if (!aiming) { updateHud(); return; }
     // Constant wheel speed; the linkage turns it into the piston oscillation,
@@ -1434,6 +3796,7 @@
     flySpeed = FLY_RATE;
     flyAngle = (flyAngle + flySpeed*dt) % (Math.PI * 2);
     powerLevel = pressureFromAngle();
+    updateFurnace(dt);
     updateHud();
   }
   function updateSleigh(dt) {
@@ -1449,7 +3812,9 @@
     if (step != null && gx > GRID.walkR && move < 0 && step <= LAUNCHER_ENTER_STEP) { enterLauncher(1); return; }
   }
   function updateShop(dt) {
-    if (upgradeModalOpen) return; // frozen while the upgrade window is open
+    if (upgradeModalOpen || sellModalOpen) return; // frozen while a window is open
+    updateShopBirds(dt);
+    collectShopEggs();
     const move = (right?1:0) - (left?1:0);
     player.walking = move !== 0;
     if (move) { player.facing = move; player.x += move * 2.6 * dt; }
@@ -1463,13 +3828,405 @@
       fadeTo(() => { shopRoom = 0; player.x = 640; player.facing = -1; player.walking = false; });
     }
   }
+  function resolveLanding(wx) {
+    if (wx < WORLD.hubSpan[0] || wx > WORLD.sleighSpan[1])
+      return { scene: 'wild', worldX: wx };
+    if (wx < WORLD.launcherSpan[0])
+      return { scene: 'hub', localX: wx - WORLD.hubSpan[0] };
+    if (wx < WORLD.launcherSpan[1])
+      return { scene: 'launcher', localX: wx - WORLD.launcherSpan[0] };
+    return { scene: 'sleigh', localX: wx - WORLD.sleighSpan[0] };
+  }
+  function showWilderness(worldX) {
+    scene = 'wild';
+    cameraY = 0;
+    const goToHub = worldX < WORLD.hubSpan[0];
+    const towardBase = goToHub ? 1 : -1;
+    const targetScene = goToHub ? 'hub' : 'sleigh';
+    // Walk back until reaching the middle of whichever main scene is closer.
+    const targetWorldX = goToHub
+      ? (WORLD.hubSpan[0] + WORLD.hubSpan[1]) / 2
+      : (WORLD.sleighSpan[0] + WORLD.sleighSpan[1]) / 2;
+    wildLanding = {
+      worldX,
+      playerWorldX: worldX,
+      towardBase,
+      targetScene,
+      targetWorldX,
+      signWorldX: worldX + towardBase * 140
+    };
+    cameraX = worldX - W/2; // camera centred on Jonathan
+    player.x = W/2;
+    player.facing = towardBase;
+    player.walking = false;
+    player.jumpH = 0; player.jumpV = 0; player.airborne = false;
+    themeAllowed = false;
+    stopTheme();
+    updateHud();
+  }
+  // Perch birds on one of the three snow lines, at a deterministic random
+  // point along it. High birds use the top line so they sit at Jonathan's peak.
+  function treeBirdPerch(i) {
+    const high = hash01(i * 23.3) < 0.45;
+    const lineIndex = high ? 0 : 1 + Math.floor(hash01(i * 31.7) * 2);
+    const line = TREE_SNOW_LINES[lineIndex];
+    const t = 0.12 + hash01(i * 11.3) * 0.76;
+    const u = 1 - t;
+    const lx = u*u*line.x0 + 2*u*t*line.cx + t*t*line.x1;
+    const ly = u*u*line.y0 + 2*u*t*line.cy + t*t*line.y1;
+    const scale = WILD_TREE_HEIGHT / 100;
+    return {
+      dx: lx * scale,
+      footY: GROUND - WILD_TREE_HEIGHT + ly * scale
+    };
+  }
+  function treeBirdAt(i) {
+    const p = wildPropAt(i);
+    if (p.kind !== 'tree' || hash01(i * 7.7) > 0.38) return null;
+    let state = wildTreeBirds.get(i);
+    if (!state) {
+      state = {
+        type: 'bird-partridge',
+        dir: hash01(i * 13.7) < 0.5 ? -1 : 1,
+        peck: 0, peckMax: 1,
+        peckCooldown: 30 + hash01(i * 17.3) * 150,
+        turnCooldown: 120 + hash01(i * 19.1) * 240,
+        collected: false
+      };
+      wildTreeBirds.set(i, state);
+    }
+    return state;
+  }
+  function updateWildTreeBirds(dt) {
+    if (!hasUpgrade('partridge') || !wildLanding) return;
+    const camLeft = wildLanding.playerWorldX - W/2;
+    const first = Math.floor((camLeft - 220) / WILD_PROP_SPACING);
+    const last = Math.ceil((camLeft + W + 220) / WILD_PROP_SPACING);
+    for (let i = first; i <= last; i++) {
+      const state = treeBirdAt(i);
+      if (!state || state.collected) continue;
+      if (state.peck > 0) {
+        state.peck -= dt;
+        if (state.peck <= 0) { state.peck = 0; state.peckCooldown = 90 + hash01(i * 2.3) * 150; }
+      } else {
+        state.peckCooldown -= dt;
+        if (state.peckCooldown <= 0) state.peck = state.peckMax = 24 + hash01(i * 4.1) * 16;
+      }
+      state.turnCooldown -= dt;
+      if (state.turnCooldown <= 0) {
+        state.dir *= -1;
+        state.turnCooldown = 140 + hash01(i * 3.7) * 240;
+      }
+      const perch = treeBirdPerch(i);
+      const sx = wildPropAt(i).wx - camLeft + perch.dx;
+      if (Math.abs(W/2 - sx) >= 34) continue;
+      // Collect only when Jonathan's body overlaps the perched bird's body.
+      const footY = perch.footY;
+      const birdTop = footY - TREE_BIRD_SIZE, birdBottom = footY;
+      const playerBottom = GROUND - player.jumpH;
+      const playerTop = playerBottom - PLAYER_DRAW_HEIGHT;
+      const reachGrace = 6;
+      if (birdBottom < playerTop - reachGrace || birdTop > playerBottom + reachGrace) continue;
+      state.collected = true;
+      if (hasUpgrade('birdcage')) addFlockBird(state.type);
+      totalStats.birds++;
+      toast('+' + COLLECTIBLE_LABELS[state.type], '#7be0a3', player.x, GROUND - 120);
+      saveGame();
+    }
+  }
+  function drawWildTreeBirds(camLeft) {
+    if (!hasUpgrade('partridge')) return;
+    const first = Math.floor((camLeft - 220) / WILD_PROP_SPACING);
+    const last = Math.ceil((camLeft + W + 220) / WILD_PROP_SPACING);
+    for (let i = first; i <= last; i++) {
+      const state = treeBirdAt(i);
+      if (!state || state.collected) continue;
+      const perch = treeBirdPerch(i);
+      const birdX = wildPropAt(i).wx - camLeft + perch.dx;
+      if (birdX < -80 || birdX > W + 80) continue;
+      // Perched pose (static frame); faces its current direction and pecks.
+      const img = collectibleImages[state.type][1];
+      if (!img.complete || !img.naturalWidth) continue;
+      const size = TREE_BIRD_SIZE;
+      const footY = perch.footY;
+      const peckAngle = state.peck > 0
+        ? 0.35 * Math.sin((1 - state.peck / state.peckMax) * Math.PI)
+        : 0;
+      ctx.save();
+      ctx.translate(birdX, footY);
+      ctx.scale(state.dir < 0 ? -1 : 1, 1);
+      ctx.rotate(peckAngle);
+      ctx.drawImage(img, -size / 2, -size, size, size);
+      ctx.restore();
+    }
+  }
+  function drawWild() {
+    drawSkyAndClouds();
+    drawGroundStrip();
+    const camLeft = wildLanding ? wildLanding.playerWorldX - W/2 : 0;
+    drawWildernessProps(camLeft, GROUND, wx => wx - camLeft);
+    drawWildTreeBirds(camLeft);
+    if (wildLanding) {
+      // Draw the destination scene in world space so its buildings scroll into
+      // view with the props; at the halfway point this matches the scene view.
+      if (wildLanding.targetScene === 'hub') {
+        drawShopBuilding(WORLD.hubSpan[0] + 48 - camLeft, GROUND);
+        drawLauncherAssembly(HUB_K, WORLD.hubSpan[0] + HUB_OX - camLeft, HUB_OY, LAUNCHER_HUB_RANGE);
+      } else {
+        drawLauncherAssembly(HUB_K, WORLD.sleighSpan[0] + SLEIGH_OX - camLeft, HUB_OY, LAUNCHER_SLEIGH_RANGE);
+        drawSleigh(WORLD.sleighSpan[0] + W * 0.64 - camLeft, GROUND);
+      }
+      const signX = wildLanding.signWorldX - camLeft;
+      if (signX > -220 && signX < W + 220)
+        drawNorthPoleSign(signX, GROUND, 170, wildLanding.towardBase);
+    }
+    drawToasts();
+    drawPlayer(86);
+    drawWeatherFront();
+    drawVignette(isStormLevel() ? .5 : .28);
+  }
+  function updateWild(dt) {
+    const move = (right?1:0) - (left?1:0);
+    player.walking = move !== 0;
+    if (move && wildLanding) {
+      player.facing = move;
+      wildLanding.playerWorldX += move * 2.6 * dt;
+      cameraX = wildLanding.playerWorldX - W/2; // keep Jonathan centred
+    }
+    updateJumpPhysics(dt, 0);
+    updateWildTreeBirds(dt);
+    for (let i = toasts.length - 1; i >= 0; i--) {
+      const t = toasts[i];
+      t.y -= 40 * dt / 60;
+      t.life -= dt / 60;
+      if (t.life <= 0) toasts.splice(i, 1);
+    }
+    if (!wildLanding) return;
+    const reached = wildLanding.towardBase > 0
+      ? wildLanding.playerWorldX >= wildLanding.targetWorldX
+      : wildLanding.playerWorldX <= wildLanding.targetWorldX;
+    if (reached) {
+      fadeOutLongWalkMusic();
+      if (wildLanding.targetScene === 'hub') fadeTo(() => enterHub(false, W/2));
+      else fadeTo(() => showSleighArea(W/2));
+    }
+  }
+  function openDebrief(dest) {
+    debriefDest = dest;
+    debriefOpen = true;
+    debriefReady = false;
+    startLongWalkMusic();
+    const flightBox = $('debrief-flight');
+    const receipt = $('debrief-receipt');
+    flightBox.innerHTML = '';
+    receipt.innerHTML = '';
+    const rows = [];
+    const sparkleColors = ['#ffd166', '#6fe0a3', '#f36b50', '#6fb7ff', '#ffffff']; 
+    const makeRow = ({ container, type, name, count, suffix = '', iconText = '', isFlight = false, bestText = '', newRecord = false }) => {
+      const el = document.createElement('div');
+      el.className = 'debrief-row pending';
+      let img = null;
+      if (type) {
+        img = document.createElement('img');
+        img.className = 'debrief-sprite';
+        img.alt = '';
+        const first = collectibleImages[type][0];
+        if (first && first.src) img.src = first.src;
+      } else {
+        const icon = document.createElement('span');
+        icon.className = 'debrief-sprite debrief-stat-icon';
+        icon.textContent = iconText || '▲';
+        img = icon;
+      }
+      const label = document.createElement('span');
+      label.className = 'debrief-name';
+      label.textContent = name;
+      const dots = document.createElement('span');
+      dots.className = 'debrief-dots';
+      const countEl = document.createElement('span');
+      countEl.className = 'debrief-count';
+      const countText = document.createElement('span');
+      countText.className = 'debrief-count-text';
+      countText.textContent = '0' + suffix;
+      countEl.appendChild(countText);
+      el.append(img, label, dots, countEl);
+      let bestEl = null;
+      if (bestText) {
+        bestEl = document.createElement('span');
+        bestEl.className = 'debrief-best';
+        bestEl.textContent = bestText;
+        el.appendChild(bestEl);
+      }
+      container.appendChild(el);
+      rows.push({ type, count, suffix, isFlight, img, countEl, countText, bestEl, el, newRecord,
+        recordShown: false, revealed: false, lastShown: 0 });
+    };
+    // Flight stats get their own category above the collected items.
+    makeRow({
+      container: flightBox,
+      type: null,
+      iconText: '▲',
+      name: 'Altitude',
+      count: flightStats.altitude,
+      suffix: ' m',
+      isFlight: true,
+      bestText: `BEST ${records.bestAltitude} m`,
+      newRecord: flightStats.newAltitudeRecord
+    });
+    makeRow({
+      container: flightBox,
+      type: null,
+      iconText: '◷',
+      name: 'Flight Time',
+      count: flightStats.seconds,
+      suffix: ' s',
+      isFlight: true,
+      bestText: `BEST ${records.bestFlightTime} s`,
+      newRecord: flightStats.newFlightTimeRecord
+    });
+    // Only collectibles collected this flight are listed.
+    for (const type of COLLECTIBLE_TYPES) {
+      const count = (flightStats.types && flightStats.types[type]) || 0;
+      if (!count) continue;
+      makeRow({
+        container: receipt,
+        type,
+        name: COLLECTIBLE_NAMES[type] || COLLECTIBLE_LABELS[type] || type,
+        count
+      });
+    }
+    if (!rows.some(row => !row.isFlight)) {
+      const empty = document.createElement('div');
+      empty.className = 'debrief-empty';
+      empty.textContent = 'No collectibles collected on this flight.';
+      receipt.appendChild(empty);
+    }
+    $('debrief-total-count').textContent = '0';
+    $('debrief-close').classList.add('hidden');
+    $('debrief-modal').classList.remove('hidden');
+    const start = performance.now();
+    const stepMs = 250, burstMs = 650, flightStatMs = 500;
+    let cursor = start;
+    for (const row of rows) {
+      row.revealAt = cursor;
+      if (row.isFlight) cursor += flightStatMs;
+      else cursor += row.count * stepMs + burstMs;
+    }
+    const finishAt = cursor;
+    const spawnSparkles = (row, starCount = 7) => {
+      const sparkle = document.createElement('div');
+      sparkle.className = 'debrief-sparkle';
+      for (let i = 0; i < starCount; i++) {
+        const star = document.createElement('span');
+        star.className = 'debrief-star';
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 10 + Math.random() * 18;
+        const size = 4 + Math.random() * 4;
+        star.style.width = `${size}px`;
+        star.style.height = `${size}px`;
+        star.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
+        star.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
+        star.style.setProperty('--rot', `${(Math.random() - .5) * 180}deg`);
+        star.style.background = sparkleColors[i % sparkleColors.length];
+        star.style.animationDelay = `${Math.random() * 0.04}s`;
+        sparkle.appendChild(star);
+      }
+      row.countEl.appendChild(sparkle);
+      setTimeout(() => sparkle.remove(), 700);
+    };
+    const showRecord = row => {
+      if (row.recordShown) return;
+      row.recordShown = true;
+      const badge = document.createElement('span');
+      badge.className = 'debrief-record';
+      badge.textContent = 'NEW RECORD!';
+      row.el.appendChild(badge);
+      spawnSparkles(row, 14);
+    };
+    const tick = now => {
+      if (!debriefOpen) return;
+      const frame = Math.floor(now / 125) % COLLECTIBLE_FRAMES;
+      let shownTotal = 0;
+      for (const row of rows) {
+        if (row.type) {
+          const nextSrc = collectibleImages[row.type][frame] && collectibleImages[row.type][frame].src;
+          if (nextSrc && row.img.getAttribute('src') !== nextSrc) row.img.setAttribute('src', nextSrc);
+        }
+        const elapsed = now - row.revealAt;
+        if (elapsed < 0) { row.countText.textContent = '0' + row.suffix; continue; }
+        if (!row.revealed) { row.revealed = true; row.el.classList.remove('pending'); }
+        let shown;
+        if (row.isFlight) {
+          shown = Math.round(Math.min(1, elapsed / flightStatMs) * row.count);
+        } else {
+          shown = Math.min(row.count, Math.floor(elapsed / stepMs));
+          shownTotal += shown;
+        }
+        row.countText.textContent = String(shown) + row.suffix;
+        if (shown !== row.lastShown) {
+          row.lastShown = shown;
+          spawnSparkles(row);
+        }
+        if (row.newRecord && !row.recordShown && shown >= row.count) showRecord(row);
+      }
+      $('debrief-total-count').textContent = String(shownTotal);
+      if (now >= finishAt) {
+        for (const row of rows) {
+          if (!row.revealed) { row.revealed = true; row.el.classList.remove('pending'); }
+          row.countText.textContent = String(row.count) + row.suffix;
+          if (row.newRecord && !row.recordShown) showRecord(row);
+        }
+        $('debrief-total-count').textContent = String(rows.reduce((sum, row) => sum + (row.isFlight ? 0 : row.count), 0));
+        debriefReady = true;
+        $('debrief-close').classList.remove('hidden');
+      }
+      debriefRAF = requestAnimationFrame(tick);
+    };
+    debriefRAF = requestAnimationFrame(tick);
+  }
+  function closeDebrief() {
+    if (!debriefOpen || !debriefReady) return;
+    debriefOpen = false;
+    cancelAnimationFrame(debriefRAF);
+    $('debrief-modal').classList.add('hidden');
+    const dest = debriefDest;
+    debriefDest = null;
+    if (!dest) { fadeOutLongWalkMusic(); return; }
+    // In the wilderness the track keeps playing during the walk home; in a
+    // main scene everything is already on screen, so fade it out now.
+    if (dest.scene !== 'wild') fadeOutLongWalkMusic();
+    if (dest.scene === 'hub') fadeTo(() => enterHub(false, dest.localX));
+    else if (dest.scene === 'sleigh') fadeTo(() => showSleighArea(dest.localX));
+    else if (dest.scene === 'launcher') fadeTo(() => showLauncherFocus(dest.localX));
+    else fadeTo(() => showWilderness(dest.worldX));
+  }
+  $('debrief-close').addEventListener('click', closeDebrief);
   function finish() {
     active=false; burning=false; left=false; right=false;
-    upsideDown=false; tilt=0;
+    flightApexed=false; tilt=0;
     stopFlightTheme();
-    boostTimeout=0;
+    flightBoost=0;
+    maxBoostUntil=0;
+    burnUp=false;
+    burnUpTimer=0;
+    satelliteStaminaBonus=0;
+    rockets.length=0;
+    satellites.length=0;
+    meteorites.length=0;
+    spawnShopEggs();
+    advanceLauncherEggs();
+    // Without the Birdcage the flock only helps during this flight; it is not
+    // kept on the launcher or carried into the next flight.
+    if (!hasUpgrade('birdcage')) { flock.length = 0; activeBirds = 0; launcherEggs.length = 0; }
+    flightStats.altitude = Math.round(maxAltitude * METRES_PER_PX);
+    flightStats.seconds = Math.round(flightSeconds);
+    flightStats.newAltitudeRecord = flightStats.altitude > records.bestAltitude;
+    flightStats.newFlightTimeRecord = flightStats.seconds > records.bestFlightTime;
+    if (flightStats.newAltitudeRecord) records.bestAltitude = flightStats.altitude;
+    if (flightStats.newFlightTimeRecord) records.bestFlightTime = flightStats.seconds;
+    saveGame();
     updateHud();
-    fadeTo(enterHub);
+    openDebrief(resolveLanding(currentWorldX()));
   }
   function update(dt) {
     if (!gameStarted || paused || transitioning) return;
@@ -1477,15 +4234,18 @@
     if (scene === 'intro' || scene === 'hub') { updateHub(dt); return; }
     if (scene === 'sleigh') { updateSleigh(dt); return; }
     if (scene === 'shop') { updateShop(dt); return; }
-    if (scene === 'launcher') { updateLauncher(dt); return; }
+    if (scene === 'wild') { updateWild(dt); return; }
+    if (scene === 'launcher') { if (!aiming) updateLauncherBirds(dt); updateLauncher(dt); return; }
     if(!active) return;
+    updateGiantSatellite(dt);
+    if (endingSequence) return;
 
     // Rocket Santa steering: hold left or right and the rocket tilts,
     // leaning into the hold to push Santa up or settle him down.
     const steer=(right?1:0)-(left?1:0);
     const velX=(right?1:0)-(left?1:0);
-    // When upside down the sprite is mirrored, so invert the lean to keep it intuitive.
-    const lean=(upsideDown?-steer:steer)*.42;
+    // Lean into the direction held.
+    const lean=steer*.42;
     tilt+=(lean-tilt)*.18*dt;
     if(down) santa.vy+=.4*dt;
     const ACCEL=.55, MAX_VX=8, DRAG=.88;
@@ -1496,41 +4256,88 @@
 
     // Vertical rocket physics.
     if(burning&&santa.fuel>0) {
-      santa.vy+=(upsideDown?.21:-.21)*dt;
+      santa.vy-= .21*dt;
       santa.fuel=Math.max(0,santa.fuel-.4*dt);
       if(Math.random()<.8) particles.push({
-        x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+(upsideDown?-24:24),
+        x:santa.x-24+(Math.random()-.5)*20, y:santa.y+cameraY+24,
         radius:2+Math.random()*4, life:20,
         color:Math.random()>.5?'#ff9b32':'#fff0a6'
       });
     }
-    santa.vy+=.12*dt;
+    // Active launch/pudding boost: extra upward thrust while it drains.
+    // Higher boosts take longer to drain.
+    if (flightBoost > 0) {
+      santa.vy -= BOOST_THRUST * dt;
+      flightBoost = Math.max(0, flightBoost - BOOST_DRAIN_PER_SECOND * dt / 60);
+    }
+    updateBirdFatigue(dt);
+    updateAirliners(dt);
+    updateRockets();
+    // Attached airliners add massive upwards thrust while their engines run;
+    // rockets add an even bigger thrust.
+    const activePlanes = activeAirlinerCount();
+    if (activePlanes > 0) santa.vy -= AIRLINER_THRUST * activePlanes * dt;
+    if (rockets.length > 0) santa.vy -= ROCKET_THRUST * rockets.length * dt;
+    // Every 10 still-flying birds offsets 10% of gravity. Once that reaches zero
+    // Jonathan is weightless (floats at his current velocity); it is never
+    // allowed to become upward acceleration.
+    const gravityFactor = santa.fuel > 0
+      ? Math.max(0, 1 - Math.floor(activeBirds / 10) * BIRD_GRAVITY_OFFSET)
+      : 1;
+    santa.vy+=.12*gravityFactor*dt;
     santa.y+=santa.vy*dt;
-    // At the top of the arc Santa flips over; from then on thrust only pushes down.
-    if(!upsideDown && santa.vy>=0) { upsideDown=true; stopFlightTheme(); }
+    // At the top of the arc Jonathan stays upright; just stop the flight theme.
+    if(!flightApexed && santa.vy>=0) { flightApexed=true; stopFlightTheme(); }
     maxAltitude=Math.max(maxAltitude,GROUND-32-santa.y);
     cameraY=Math.max(0,250-santa.y);
-    
-    if (boostTimeout > 0) {
-      boostTimeout -= dt / 60; // dt is in frames, boostTimeout in seconds
-    }
+    updateWindForAltitude();
 
     particles.forEach(p=>{p.life-=dt;p.y+=1.3*dt;});
     particles=particles.filter(p=>p.life>0);
+    updateSpaceDust(dt);
+    updateCrocParticles(dt);
+    updateCollectibles(dt);
+    updateMeteorites(dt);
+    // Falling at 2,000 km/h or more ignites a 10-second burn-up.
+    if (!burnUp && flightApexed && santa.vy > 0 && currentSpeedKmh() >= BURN_UP_SPEED_KMH) {
+      burnUp = true;
+      burnUpTimer = BURN_UP_SECONDS;
+      toast('BURNING UP!', '#ff6b2c');
+    }
+    if (burnUp) {
+      burnUpTimer -= dt / 60;
+      if (Math.random() < 0.7) particles.push({
+        x: santa.x - 24 + (Math.random() - .5) * 48,
+        y: santa.y + cameraY + (Math.random() - .5) * 44,
+        radius: 2 + Math.random() * 4,
+        life: 16 + Math.random() * 10,
+        color: Math.random() > .5 ? '#ff9b32' : '#fff0a6'
+      });
+      if (burnUpTimer <= 0) { finish(); return; }
+    }
     updateHud();
     if(santa.y>=GROUND-32&&santa.vy>0){santa.y=GROUND-32;finish();}
   }
   function frame(time) {
-    const dt=Math.min((time-lastTime||16.67)/16.67,2); lastTime=time;
-    updateStorm(dt); updateScenery(dt); update(dt); draw(); requestAnimationFrame(frame);
+    const dt=Math.min((time-lastTime||16.67)/16.67,2) / SLOW_FACTOR; lastTime=time;
+    updateStorm(dt); updateScenery(dt); update(dt); updateWalkSound(); syncHubAmbience(); draw(); requestAnimationFrame(frame);
   }
   function launch() {
     if (!gameStarted || paused || !aiming || transitioning || scene !== 'launcher') return;
     stopLaunchTheme();
     // Capture the meter at the moment of launch: 100% is a perfect boost.
-    const boostPct = Math.round(powerLevel);
-    const boostMultiplier = Math.max(0, Math.min(1, powerLevel / 100));
+    // Any banked paper items are burned as boost fuel: +5% per item, added
+    // as an offset to the achieved boost.
+    const rawBoost = powerLevel + paperBank.length * 5;
+    const boostPct = Math.round(rawBoost);
+    const boostMultiplier = Math.max(0, rawBoost / 100);
+    const maxBoostAchieved = powerLevel >= 99;
     const MAX_BOOST = -12;
+    paperBank.length = 0;
+    furnaceItems.length = 0;
+    furnaceBoost = 0;
+    rollPaperPrices(); // today's paper prices change between flights
+    flightStats = { birds: 0, puddings: 0, paper: emptyPaperCounts(), types: emptyTypeCounts(), altitude: 0, seconds: 0 };
 
     aiming = false;
     // Leave from the launcher rail, not from the bare ground.
@@ -1540,9 +4347,29 @@
     active = true;
     scene = 'flight';
     santa.vy = MAX_BOOST * boostMultiplier;
+    endingSatellite = null;
+    endingSequence = false;
+    $('ending-screen').classList.add('hidden');
+    $('ending-video').classList.add('hidden');
+    $('credits-screen').classList.add('hidden');
+    resetBirdFatigue();
+    equipAirliners();
+    equipRockets();
+    equipSatellites();
+    santa.fuel = staminaMax();
+    meteorites.length = 0;
+    collectibles.length = 0;
+    toasts.length = 0;
+    collectSpawnTimer = 30;
+    airlinerSpawnCooldown = 0;
+    spaceSpawnTimer = 0;
+    meteorSpawnTimer = 0;
 
-    boostTimeout = 2.5; // seconds
     flightBoost = boostPct;
+    maxBoostUntil = maxBoostAchieved
+      ? performance.now() + MAX_BOOST_POPUP_SECONDS * 1000
+      : 0;
+    saveGame();
 
     updateHud();
     startFlightTheme();
@@ -1575,6 +4402,176 @@
       setTimeout(() => s.remove(), 2100);
     }
   }
+  // ---- Save / load -------------------------------------------------------
+  const SAVE_KEY = 'sfcm.save.v1';
+  const SAVE_VERSION = 1;
+  let hasSavedGame = false;
+
+  function saveGame() {
+    try {
+      const data = {
+        version: SAVE_VERSION,
+        totalStats: {
+          birds: totalStats.birds,
+          puddings: totalStats.puddings,
+          paper: { ...totalStats.paper }
+        },
+        flock: hasUpgrade('birdcage') ? flock.map(bird => bird.type) : [],
+        paperBank: [...paperBank],
+        airliners: storedAirliners.map(a => a.type),
+        rockets: storedRockets.map(r => r.type),
+        satellites: storedSatellites.map(s => s.type),
+        paperPrices: { ...paperPrices },
+        cash,
+        shopBirds: shopBirds.map(bird => ({ type: bird.type, room: bird.room })),
+        shopEggs: shopEggs.map(egg => ({ type: egg.type, room: egg.room, x: egg.x })),
+        launcherEggs: hasUpgrade('birdcage') ? launcherEggs.map(egg => ({ type: egg.type, flightsLeft: egg.flightsLeft })) : [],
+        upgrades: {
+          boxes: UPGRADE_BOXES.map(box => !!box.owned),
+          suit: !!SUIT_ITEM.owned
+        },
+        records: {
+          bestAltitude: records.bestAltitude,
+          bestFlightTime: records.bestFlightTime
+        }
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      hasSavedGame = true;
+    } catch (err) {
+      console.warn('Could not save game', err);
+    }
+  }
+
+  function loadSavedGame() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const data = JSON.parse(raw);
+      if (!data || data.version !== SAVE_VERSION || !data.totalStats) return false;
+      const ts = data.totalStats;
+      totalStats.birds = Math.max(0, Number(ts.birds) || 0);
+      totalStats.puddings = Math.max(0, Number(ts.puddings) || 0);
+      totalStats.paper = { ...emptyPaperCounts(), ...(ts.paper || {}) };
+      flock.length = 0;
+      activeBirds = 0;
+      for (const type of (data.flock || [])) {
+        if (BIRD_TYPES.includes(type)) addFlockBird(type);
+      }
+      paperBank.length = 0;
+      for (const type of (data.paperBank || [])) {
+        if (PAPER_TYPES.includes(type)) paperBank.push(type);
+      }
+      storedAirliners.length = 0;
+      for (const type of (data.airliners || [])) {
+        const t = type && type.type ? type.type : type;
+        if (t === AIRLINER_TYPE) storedAirliners.push({ type: AIRLINER_TYPE });
+      }
+      storedRockets.length = 0;
+      for (const type of (data.rockets || [])) {
+        const t = type && type.type ? type.type : type;
+        if (t === ROCKET_TYPE) storedRockets.push({ type: ROCKET_TYPE });
+      }
+      storedSatellites.length = 0;
+      for (const type of (data.satellites || [])) {
+        const t = type && type.type ? type.type : type;
+        if (t === SATELLITE_TYPE) storedSatellites.push({ type: SATELLITE_TYPE });
+      }
+      cash = Math.max(0, Number(data.cash) || 0);
+      paperPrices = { ...PAPER_BASE_PRICES };
+      if (data.paperPrices) {
+        for (const type of PAPER_TYPES) {
+          const n = Number(data.paperPrices[type]);
+          if (Number.isFinite(n) && n > 0) paperPrices[type] = Math.round(n);
+        }
+      }
+      shopBirds.length = 0;
+      for (const bird of (data.shopBirds || [])) {
+        if (bird && BIRD_TYPES.includes(bird.type)) shopBirds.push(makeShopBird(bird.type, bird.room === 1 ? 1 : 0));
+      }
+      shopEggs.length = 0;
+      for (const egg of (data.shopEggs || [])) {
+        if (egg && BIRD_TYPES.includes(egg.type))
+          shopEggs.push({ type: egg.type, room: egg.room === 1 ? 1 : 0, x: Number(egg.x) || W / 2 });
+      }
+      launcherEggs.length = 0;
+      for (const egg of (data.launcherEggs || [])) {
+        if (egg && BIRD_TYPES.includes(egg.type))
+          launcherEggs.push({ type: egg.type, flightsLeft: Math.max(1, Number(egg.flightsLeft) || 1) });
+      }
+      const upgrades = data.upgrades || {};
+      if (Array.isArray(upgrades.boxes)) {
+        upgrades.boxes.forEach((owned, i) => {
+          if (UPGRADE_BOXES[i]) UPGRADE_BOXES[i].owned = !!owned;
+        });
+      }
+      if (typeof upgrades.suit === 'boolean') SUIT_ITEM.owned = upgrades.suit;
+      if (!hasUpgrade('birdcage')) { flock.length = 0; activeBirds = 0; launcherEggs.length = 0; }
+      const savedRecords = data.records || {};
+      records.bestAltitude = Math.max(0, Number(savedRecords.bestAltitude) || 0);
+      records.bestFlightTime = Math.max(0, Number(savedRecords.bestFlightTime) || 0);
+      hasSavedGame = true;
+      return true;
+    } catch (err) {
+      console.warn('Could not load saved game', err);
+      return false;
+    }
+  }
+
+  function clearSavedGame() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (err) {}
+    hasSavedGame = false;
+  }
+
+  function resetProgress() {
+    totalStats.birds = 0;
+    totalStats.puddings = 0;
+    totalStats.paper = emptyPaperCounts();
+    records.bestAltitude = 0;
+    records.bestFlightTime = 0;
+    flightStats = { birds: 0, puddings: 0, paper: emptyPaperCounts(), types: emptyTypeCounts(), altitude: 0, seconds: 0,
+      newAltitudeRecord: false, newFlightTimeRecord: false };
+    flock.length = 0;
+    activeBirds = 0;
+    paperBank.length = 0;
+    storedAirliners.length = 0;
+    airliners.length = 0;
+    storedRockets.length = 0;
+    storedSatellites.length = 0;
+    rockets.length = 0;
+    satellites.length = 0;
+    wildTreeBirds.clear();
+    cash = 0;
+    rollPaperPrices();
+    shopBirds.length = 0;
+    shopEggs.length = 0;
+    launcherEggs.length = 0;
+    shopNotice = ''; shopNoticeUntil = 0;
+    shopChatThisVisit = false;
+    shopWelcomePlayed = false;
+    for (const box of UPGRADE_BOXES) box.owned = false;
+    SUIT_ITEM.owned = true;
+    LIGHTNING_SUIT_ITEM.owned = true;
+  }
+
+  function refreshSaveMenu() {
+    $('menu-new-game').classList.toggle('hidden', !hasSavedGame);
+  }
+
+  function startNewGame() {
+    clearSavedGame();
+    resetProgress();
+    refreshSaveMenu();
+    beginCelebration();
+  }
+
+  function playGame() {
+    if (hasSavedGame) {
+      if (!gameStarted) startGame();
+      return;
+    }
+    beginCelebration();
+  }
+
   let celebrating = false;
   function beginCelebration() {
     if (gameStarted || celebrating) return;
@@ -1601,6 +4598,8 @@
     } else {
       if (audioCtx) audioCtx.resume().catch(() => {});
       if (scene === 'shop') shopTheme.play().catch(() => {});
+      hubAmbienceSuppressed = false;
+      startHubAmbience();
       startLaunchTheme();
       startFlightTheme();
     }
@@ -1609,17 +4608,18 @@
   }
   function setBurn(v){burning=v&&active&&!paused;}
   function setDown(v){down=v&&active&&!paused;}
-  const canControl = () => !paused && (active || scene === 'hub' || scene === 'shop' || scene === 'launcher' || scene === 'intro' || scene === 'sleigh');
+  const canControl = () => !paused && (active || scene === 'hub' || scene === 'shop' || scene === 'launcher' || scene === 'intro' || scene === 'sleigh' || scene === 'wild');
   function setLeft(v){left=v&&canControl();}
   function setRight(v){right=v&&canControl();}
-  $('tutorial-play').addEventListener('click',beginCelebration);
+  $('tutorial-play').addEventListener('click',playGame);
   canvas.addEventListener('pointerdown', e => {
-    if (scene !== 'shop' || dialogueOpen || upgradeModalOpen) return;
+    if (scene !== 'shop' || dialogueOpen || upgradeModalOpen || sellModalOpen) return;
     const r = canvas.getBoundingClientRect();
     const x = (e.clientX - r.left) * canvas.width / r.width;
     const y = (e.clientY - r.top) * canvas.height / r.height;
     if (shopRoom === 1) {
-      if (suitRect && x >= suitRect.x && x <= suitRect.x + suitRect.w && y >= suitRect.y && y <= suitRect.y + suitRect.h) openUpgradeModal(SUIT_ITEM);
+      const hit = suitRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+      if (hit) openUpgradeModal(hit.item);
       return;
     }
     const hit = shopBoxRects.find(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
@@ -1627,6 +4627,14 @@
   });
   $('resume').addEventListener('click',()=>setPaused(false));
   window.addEventListener('keydown', (e) => {
+    if (debriefOpen) {
+      if (e.code === 'Enter') { e.preventDefault(); closeDebrief(); }
+      return;
+    }
+    if (sellModalOpen) {
+      if (e.code === 'Escape') { e.preventDefault(); closeSellDialogue(); }
+      return;
+    }
     if(e.code==='Escape'){e.preventDefault(); if(upgradeModalOpen){ closeUpgradeModal(); return; } setPaused(!paused);return;}
     if(paused) return;
     if(e.code==='Enter'){
@@ -1648,7 +4656,7 @@
         e.preventDefault();
         if(shopRoom === 1) return; // no door here; leaving is at the screen edge
         if(player.x <= SHOP_EXIT_X){ if(!shopExitBlocked) exitShop(); }
-        else startShopDialogue();
+        else if(atShopCounter()) talkToShopkeeper();
         return;
       }
       if(scene === 'launcher' && !aiming && touchingLaunchpad()){ e.preventDefault(); mountLauncher(); return; }
@@ -1678,7 +4686,6 @@
   window.addEventListener('blur',()=>{
     burning=false;left=false;right=false;down=false;
     if(tutorial.isActive()){tutorial.release('left');tutorial.release('right');}
-    setPaused(true);
   });
   // Tutorial screen: walk in, then teach moving and jumping.
   let tutorialAnim = null;
@@ -1708,7 +4715,7 @@
         walker.style.backgroundPosition = `${col*100/(cfg.cols-1)}% ${row*100/(cfg.rows-1)}%`;
       };
       apply();
-      charTimer = setInterval(() => { charFrame = (charFrame+1) % cfg.frames; apply(); }, cfg.ms);
+      charTimer = setInterval(() => { charFrame = (charFrame+1) % cfg.frames; apply(); }, cfg.ms * SLOW_FACTOR);
     }
     function currentDir() {
       if (held.right && held.left) return lastDir;
@@ -1755,7 +4762,7 @@
       setChar('jump');
       const facing = dir !== 0 ? dir : lastDir;
       jumpFacing = facing === -1 ? -1 : 1;
-      jumpAnim = walker.animate(jumpFrames(jumpFacing), { duration:560, easing:'ease-out' });
+      jumpAnim = walker.animate(jumpFrames(jumpFacing), { duration:560 * SLOW_FACTOR, easing:'ease-out' });
       jumpAnim.onfinish = () => {
         jumping = false;
         jumpAnim = null;
@@ -1768,6 +4775,7 @@
     }
     return {
       isActive: () => active,
+      isWalking: () => active && !jumping && (!arrived || dir !== 0),
       press, release, jump,
       showPlay() {
         playBtn.disabled = false;
@@ -1862,9 +4870,10 @@
     }
   }
 
+  const MENU_THEME_VOLUME = 0.45;
   const menuTheme = new Audio('music/this-generous-man/jolly.mp3');
   menuTheme.loop = true;
-  menuTheme.volume = 0.45;
+  menuTheme.volume = MENU_THEME_VOLUME;
   let audioCtx = null;
   function getAudioCtx() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1872,9 +4881,11 @@
   }
   // Themes are fetched once, decoded, and played as looping buffer sources.
   const FLIGHT_THEME_OFFSET = 57.975; // seconds into flight-theme for the first pass
-  function makeTrack(src, volume) { return { src, volume, buffer:null, loading:null, source:null, gain:null, fadeToken:0 }; }
+  function makeTrack(src, volume) { return { src, volume, buffer:null, loading:null, source:null, gain:null, fadeToken:0, fadingOut:false }; }
   const launchTrack = makeTrack('./music/man-of-mirth/launcher-loop.wav', 0.4);
   const flightTrack = makeTrack('./music/man-of-mirth/main.mp3', 0.4);
+  const longWalkTrack = makeTrack('./music/the-long-walk-home/main.mp3', 0.4);
+  let longWalkShouldPlay = false;
   function loadTrack(track) {
     if (track.buffer) return Promise.resolve(track.buffer);
     if (!track.loading) {
@@ -1887,49 +4898,161 @@
     }
     return track.loading;
   }
-  function startTrack(track, offset, canPlay) {
+  function startTrack(track, offset, canPlay, fadeIn = 0) {
     if (!canPlay()) return;
     const ctx = getAudioCtx();
     ctx.resume().catch(() => {});
     if (track.source) return;
     loadTrack(track).then(buf => {
       if (!buf || track.source || !canPlay()) return;
+      track.fadeToken++;
+      track.fadingOut = false;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
       src.loopStart = 0;
       src.loopEnd = buf.duration;
       const gain = ctx.createGain();
-      gain.gain.value = track.volume;
+      gain.gain.value = fadeIn > 0 ? 0 : track.volume;
       src.connect(gain).connect(ctx.destination);
       src.start(0, Math.max(0, Math.min(offset, buf.duration - 0.05)));
       track.source = src;
       track.gain = gain;
+      if (fadeIn > 0) fadeTrack(track, track.volume, fadeIn);
     });
   }
   function stopTrack(track) {
+    track.fadingOut = false;
     if (!track.source) return;
     try { track.source.stop(); } catch (e) {}
     track.source.disconnect();
     if (track.gain) { try { track.gain.disconnect(); } catch (e) {} track.gain = null; }
     track.source = null;
   }
-  const startLaunchTheme = () => startTrack(launchTrack, 0, () => gameStarted && aiming && !paused);
-  const stopLaunchTheme = () => stopTrack(launchTrack);
-  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !upsideDown && !paused);
-  const stopFlightTheme = () => stopTrack(flightTrack);
+  function fadeOutTrack(track, seconds = SCENE_FADE_SECONDS) {
+    if (!track.source || track.fadingOut) return;
+    if (!track.gain) { stopTrack(track); return; }
+    track.fadingOut = true;
+    fadeTrack(track, 0, seconds, true);
+  }
+  const startLaunchTheme = () => startTrack(launchTrack, 0, () => gameStarted && aiming && !paused, SCENE_FADE_SECONDS);
+  const stopLaunchTheme = () => fadeOutTrack(launchTrack);
+  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !flightApexed && !paused, SCENE_FADE_SECONDS);
+  const stopFlightTheme = () => fadeOutTrack(flightTrack);
+  function startLongWalkMusic() {
+    longWalkShouldPlay = true;
+    if (longWalkTrack.source && longWalkTrack.gain) {
+      longWalkTrack.fadeToken++;
+      longWalkTrack.fadingOut = false;
+      const now = getAudioCtx().currentTime;
+      const g = longWalkTrack.gain.gain;
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(longWalkTrack.volume, now + SCENE_FADE_SECONDS);
+      return;
+    }
+    startTrack(longWalkTrack, 0, () => longWalkShouldPlay, SCENE_FADE_SECONDS);
+  }
+  function fadeOutLongWalkMusic(seconds = SCENE_FADE_SECONDS) {
+    longWalkShouldPlay = false;
+    if (longWalkTrack.source) fadeTrack(longWalkTrack, 0, seconds, true);
+  }
 
   // ---- Ambience ----------------------------------------------------------
-  // Hub ambience is intentionally silent for now: point hubAmbience.src at a
-  // clip to bring it in.
-  const hubAmbience = makeTrack(null, 0.35);
-  const startHubAmbience = () => { if (hubAmbience.src) startTrack(hubAmbience, 0, () => gameStarted && !paused); };
-  const stopHubAmbience = () => stopTrack(hubAmbience);
+  // Gameplay ambience loops in the hub, on the launcher (until he mounts the
+  // launchpad) and in the sleigh area. It pauses when he mounts, enters the
+  // shop, launches or walks home, and restarts from the beginning when it
+  // resumes.
+  const hubAmbience = makeTrack('./music/gameplay-ambience.mp3', 0.35);
+  let hubAmbienceLoading = false, hubAmbienceSuppressed = false;
+  function hubAmbienceWanted() {
+    if (hubAmbienceSuppressed || !gameStarted || paused) return false;
+    if (scene === 'hub' || scene === 'intro' || scene === 'sleigh') return true;
+    return scene === 'launcher' && !aiming && !active;
+  }
+  function stopHubAmbience() {
+    hubAmbienceSuppressed = true;
+    hubAmbienceLoading = false;
+    fadeOutTrack(hubAmbience);
+  }
+  function startHubAmbience(force = false) {
+    if (force) {
+      hubAmbienceSuppressed = false;
+      if (hubAmbience.source && hubAmbience.fadingOut) stopTrack(hubAmbience);
+    }
+    if (!hubAmbienceWanted() || hubAmbience.source || hubAmbienceLoading) return;
+    hubAmbienceLoading = true;
+    const ctx = getAudioCtx();
+    ctx.resume().catch(() => {});
+    loadTrack(hubAmbience).then(buf => {
+      hubAmbienceLoading = false;
+      if (!buf || hubAmbience.source || !hubAmbienceWanted()) return;
+      hubAmbience.fadeToken++;
+      hubAmbience.fadingOut = false;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.loopStart = 0;
+      src.loopEnd = buf.duration;
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain).connect(ctx.destination);
+      src.start(0, 0);
+      hubAmbience.source = src;
+      hubAmbience.gain = gain;
+      fadeTrack(hubAmbience, hubAmbience.volume, SCENE_FADE_SECONDS);
+    });
+  }
+  function syncHubAmbience() {
+    if (hubAmbienceWanted()) startHubAmbience();
+    else if (hubAmbience.source) stopHubAmbience();
+  }
 
   // Shop music: an Audio element so a pause keeps its position for next visit.
+  const SHOP_THEME_VOLUME = 0.4;
   const shopTheme = new Audio('music/this-generous-man/ambient.mp3');
   shopTheme.loop = true;
-  shopTheme.volume = 0.4;
+  shopTheme.volume = SHOP_THEME_VOLUME;
+  function fadeAudioElement(audio, to, seconds = SCENE_FADE_SECONDS, onDone = null) {
+    if (audio._fadeRAF) cancelAnimationFrame(audio._fadeRAF);
+    const from = audio.volume, start = performance.now(), dur = Math.max(1, seconds * 1000);
+    const step = () => {
+      const u = Math.min(1, (performance.now() - start) / dur);
+      audio.volume = Math.max(0, Math.min(1, from + (to - from) * u));
+      if (u < 1) audio._fadeRAF = requestAnimationFrame(step);
+      else { audio._fadeRAF = null; if (onDone) onDone(); }
+    };
+    audio._fadeRAF = requestAnimationFrame(step);
+  }
+  function playAudioFaded(audio, volume, seconds = SCENE_FADE_SECONDS) {
+    audio.volume = 0;
+    audio.play().catch(() => {});
+    fadeAudioElement(audio, volume, seconds);
+  }
+  function fadeOutAudio(audio, seconds = SCENE_FADE_SECONDS, onDone = null) {
+    if (audio.paused) { if (onDone) onDone(); return; }
+    fadeAudioElement(audio, 0, seconds, onDone);
+  }
+  // Credits music plays until the player returns to the menu.
+  const creditsTheme = new Audio('music/this-generous-man/doo-wop.mp3');
+  creditsTheme.loop = true;
+  creditsTheme.volume = 0.45;
+
+  // Footsteps: snow outside, wood inside the shop, looping while Jonathan walks.
+  const walkTrackSnow = makeTrack('./sfx/walking-loop-snow.mp3', 0.4);
+  const walkTrackWood = makeTrack('./sfx/walking-loop-wood.mp3', 0.4);
+  function updateWalkSound() {
+    const walking = !paused && !transitioning &&
+      (tutorial.isActive() ? tutorial.isWalking() : player.walking);
+    const inShop = scene === 'shop';
+    const track = inShop ? walkTrackWood : walkTrackSnow;
+    const other = inShop ? walkTrackSnow : walkTrackWood;
+    stopTrack(other); // never let the other surface's loop carry into this scene
+    if (walking) startTrack(track, 0, () => !paused && !transitioning &&
+      (tutorial.isActive() ? tutorial.isWalking() : player.walking) &&
+      ((scene === 'shop') === inShop));
+    else stopTrack(track);
+  }
 
   // Wind in the launcher focus view, faded in and out around the visit.
   const windTrack = makeTrack('./sfx/wind-1.mp3', 0.25);
@@ -1959,8 +5082,25 @@
     });
   }
   function stopWind() { if (windTrack.source) fadeTrack(windTrack, 0, WIND_FADE, true); }
+  function updateWindForAltitude() {
+    if (!windTrack.source || !windTrack.gain) return;
+    const altM = currentAltitudeMetres();
+    // Wind stays at full volume up to the cloud peak, then fades in step with
+    // the clouds thinning out, and stops completely at 20,000 m.
+    const factor = altM <= 10000 ? 1 : cloudDensityAt(altM);
+    if (factor <= 0) { stopTrack(windTrack); return; }
+    const target = windTrack.volume * factor;
+    const now = getAudioCtx().currentTime;
+    windTrack.gain.gain.cancelScheduledValues(now);
+    windTrack.gain.gain.setValueAtTime(target, now);
+  }
   let themeAllowed = true;
-  const playTheme = () => { if (themeAllowed && menuTheme.paused) menuTheme.play().catch(() => {}); };
+  const playTheme = () => {
+    if (!themeAllowed || !menuTheme.paused) return;
+    menuTheme.volume = 0;
+    menuTheme.play().catch(() => {});
+    fadeAudioElement(menuTheme, MENU_THEME_VOLUME, SCENE_FADE_SECONDS);
+  };
   // Autoplay may be blocked until the first gesture; the Continue click is that gesture.
   function dismissMenu() {
     $('menu-screen').classList.add('hidden');
@@ -1971,27 +5111,107 @@
     loadTrack(flightTrack);
   }
   $('menu-tutorial').addEventListener('click', () => { dismissMenu(); startTutorial(); });
-  $('menu-play').addEventListener('click', () => { dismissMenu(); beginCelebration(); });
+  $('menu-play').addEventListener('click', () => { dismissMenu(); playGame(); });
+  $('menu-new-game').addEventListener('click', () => { dismissMenu(); startNewGame(); });
   function stopTheme() {
     if (menuTheme.paused) return;
-    const fade = setInterval(() => {
-      menuTheme.volume = Math.max(0, menuTheme.volume - 0.04);
-      if (menuTheme.volume <= 0) {
-        clearInterval(fade);
-        menuTheme.pause();
-        menuTheme.currentTime = 0;
-        menuTheme.volume = 0.45;
-      }
-    }, 40);
+    fadeAudioElement(menuTheme, 0, SCENE_FADE_SECONDS, () => {
+      menuTheme.pause();
+      menuTheme.currentTime = 0;
+      menuTheme.volume = MENU_THEME_VOLUME;
+    });
   }
+
+  // ---- Intro sequence ----------------------------------------------------
+  // Placeholder text/video sequence shown after loading and before the menu.
+  // Replace the texts and video src paths when final intro media arrives.
+  const INTRO_SEQUENCE = [
+    { type: 'text', text: 'The North Pole. Christmas Eve.', duration: 2600 },
+    { type: 'video', src: 'shock-lightning.mp4' },
+    { type: 'text', text: 'Jonathan Christmas looks up at the stars...', duration: 2600 },
+    { type: 'video', src: 'death-lightning.mp4' },
+    { type: 'text', text: 'And so begins a most remarkable flight.', duration: 2600 }
+  ];
+  let introActive = false, introIndex = 0, introTimer = 0;
+  function hideLoadingScreen() {
+    const screen = $('loading-screen');
+    if (screen.classList.contains('hidden')) return;
+    screen.classList.add('fading');
+    setTimeout(() => screen.classList.add('hidden'), 400);
+  }
+  function startIntro() {
+    if (introActive) return;
+    introActive = true;
+    introIndex = 0;
+    hideLoadingScreen();
+    $('intro-screen').classList.remove('hidden');
+    playIntroStep();
+  }
+  function playIntroStep() {
+    if (!introActive) return;
+    const step = INTRO_SEQUENCE[introIndex];
+    const textEl = $('intro-text');
+    const video = $('intro-video');
+    clearTimeout(introTimer);
+    video.pause();
+    video.onended = null;
+    video.onerror = null;
+    video.classList.add('hidden');
+    textEl.classList.add('hidden');
+    if (!step) { finishIntro(); return; }
+    if (step.type === 'text') {
+      textEl.textContent = step.text;
+      void textEl.offsetWidth;
+      textEl.classList.remove('hidden');
+      introTimer = setTimeout(() => { introIndex++; playIntroStep(); }, step.duration || 2500);
+      return;
+    }
+    video.classList.remove('hidden');
+    video.src = step.src;
+    let advanced = false;
+    const next = () => {
+      if (advanced || !introActive) return;
+      advanced = true;
+      video.onended = null;
+      video.onerror = null;
+      introIndex++;
+      playIntroStep();
+    };
+    video.onended = next;
+    video.onerror = next;
+    const p = video.play();
+    if (p && p.catch) {
+      p.catch(() => {
+        video.muted = true;
+        video.play().catch(next);
+      });
+    }
+  }
+  function finishIntro() {
+    introActive = false;
+    clearTimeout(introTimer);
+    const video = $('intro-video');
+    video.pause();
+    video.onended = null;
+    video.onerror = null;
+    video.classList.add('hidden');
+    $('intro-text').classList.add('hidden');
+    $('intro-screen').classList.add('hidden');
+    playTheme();
+    enterMenu();
+  }
+  $('intro-skip').addEventListener('click', finishIntro);
 
   // Preload all game assets behind the loading screen, then reveal the menu.
   const preloadAssets = [
     { url: 'tutorial-screen.png', type: 'image' },
     { url: 'sprites/jc-main.webp', type: 'image' },
+    { url: 'sprites/jc-fly-5.png', type: 'image' },
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
+    ...COLLECTIBLE_TYPES.flatMap(t =>
+      Array.from({ length: COLLECTIBLE_FRAMES }, (_, i) => ({ url: `sprites/collectibles/${t}-${i + 1}.png`, type: 'image' }))),
     ...UPGRADE_BOXES.map(b => ({ url: b.icon, type: 'image' })),
     { url: 'christmas-man-suit.png', type: 'image' },
     { url: 'fonts/molle.woff2', type: 'font' },
@@ -1999,8 +5219,12 @@
     { url: 'music/this-generous-man/jolly.mp3', type: 'audio' },
     { url: 'music/this-generous-man/ambient.mp3', type: 'audio' },
     { url: 'sfx/wind-1.mp3', type: 'audio', track: windTrack },
+    { url: 'sfx/walking-loop-snow.mp3', type: 'audio', track: walkTrackSnow },
+    { url: 'sfx/walking-loop-wood.mp3', type: 'audio', track: walkTrackWood },
     { url: 'music/man-of-mirth/launcher-loop.wav', type: 'audio', track: launchTrack },
     { url: 'music/man-of-mirth/main.mp3', type: 'audio', track: flightTrack },
+    { url: 'music/the-long-walk-home/main.mp3', type: 'audio', track: longWalkTrack },
+    { url: 'music/gameplay-ambience.mp3', type: 'audio', track: hubAmbience },
   ];
   function setLoadingProgress(fraction) {
     const pct = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
@@ -2070,23 +5294,22 @@
     setLoadingProgress(1);
     setTimeout(() => {
       // In a browser the Continue click doubles as the gesture that unlocks audio.
-      if (isElectron) { $('loading-continue').classList.add('gone'); playTheme(); enterMenu(); }
+      if (isElectron) { $('loading-continue').classList.add('gone'); startIntro(); }
       else $('loading-continue').classList.add('ready');
     }, 120);
   }
   function enterMenu() {
-    const screen = $('loading-screen');
+    hideLoadingScreen();
     $('game-title').classList.add('show');
     setTimeout(() => $('game-subtitle').classList.add('show'), 2000);
     ensureNorthPole();
-    screen.classList.add('fading');
-    setTimeout(() => screen.classList.add('hidden'), 400);
   }
   $('loading-continue').addEventListener('click', () => {
     getAudioCtx().resume().catch(() => {});
-    playTheme();
-    enterMenu();
+    startIntro();
   });
+  loadSavedGame();
+  refreshSaveMenu();
   preloadGameAssets();
 
   reset(); requestAnimationFrame(frame);
