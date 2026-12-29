@@ -362,13 +362,13 @@
       <div class="tutorial-text" id="tutorial-jump"><kbd>␣</kbd> to jump</div>
       <div class="tutorial-text" id="tutorial-chat"><kbd>Enter</kbd> to interact</div>
       <img id="celebrate-image" src="sprites/jc-main.webp" alt="Santa celebrating">
-      <button id="tutorial-play" disabled>▶ PLAY</button>
+      <button id="tutorial-play" disabled>PLAY ⏎</button>
       <div id="menu-screen">
         <img id="menu-image" src="sprites/jc-main.webp" alt="Jonathan Christmas">
         <div class="menu-card">
           <div class="menu-buttons">
             <button id="menu-tutorial">Tutorial</button>
-            <button id="menu-play">Play</button>
+            <button id="menu-play">PLAY ⏎</button>
             <button id="menu-new-game" class="hidden">New Game</button>
           </div>
         </div>
@@ -424,7 +424,7 @@
         <div class="debrief-category">Collected</div>
         <div class="debrief-receipt" id="debrief-receipt"></div>
         <div class="debrief-total"><span>ITEMS COLLECTED</span><span id="debrief-total-count">0</span></div>
-        <button id="debrief-close" class="hidden">RETURN TO GAMEPLAY</button>
+        <button id="debrief-close" class="hidden">DONE ⏎</button>
       </div>
     </div>
     <div id="ending-screen" class="hidden">
@@ -805,6 +805,8 @@
   }
   const flightSprite = new Image();
   flightSprite.src = 'sprites/jc-fly.png';
+  const fallSprite = new Image();
+  fallSprite.src = 'sprites/jc-fall.png';
   const FLY_SHEET = { cols: 4, rows: 4, frames: 16, ms: 60 };
   const FLY_CELL_HEIGHT = 83; // preserves the old flight sprite's visible height (~74px)
   // Fiery meteor-style aura and trail while Jonathan is burning up.
@@ -906,17 +908,18 @@
     ctx.restore();
   }
   function drawSanta(x,y) {
-    if(!flightSprite.complete || !flightSprite.naturalWidth) return;
+    const sprite = flightApexed ? fallSprite : flightSprite;
+    if(!sprite.complete || !sprite.naturalWidth) return;
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
-    // Play the 4x4 flight sheet, with his feet near the anchor.
-    const fw = flightSprite.naturalWidth / FLY_SHEET.cols;
-    const fh = flightSprite.naturalHeight / FLY_SHEET.rows;
+    // Play the 4x4 flight/fall sheet, with his feet near the anchor.
+    const fw = sprite.naturalWidth / FLY_SHEET.cols;
+    const fh = sprite.naturalHeight / FLY_SHEET.rows;
     const f = Math.floor(performance.now() / (FLY_SHEET.ms * SLOW_FACTOR)) % FLY_SHEET.frames;
     const sx = (f % FLY_SHEET.cols) * fw;
     const sy = Math.floor(f / FLY_SHEET.cols) * fh;
     const h = FLY_CELL_HEIGHT;
     const w = h * fw / fh;
-    ctx.drawImage(flightSprite, sx, sy, fw, fh, -w/2, 30 - h, w, h);
+    ctx.drawImage(sprite, sx, sy, fw, fh, -w/2, 30 - h, w, h);
     ctx.restore();
   }
   function cloudDensityAt(altM) {
@@ -2202,6 +2205,7 @@
     playTheme();
     refreshSaveMenu();
     updateHud();
+    $('menu-play').focus();
   }
   $('credits-return').addEventListener('click', returnToMenu);
 
@@ -3671,7 +3675,6 @@
     scene = 'launcher';
     aiming = false; // must walk onto the piston launchpad first
     padLocked = false;
-    powerLevel = 0; flyAngle = 0; flySpeed = 0;
     santa.fuel = staminaMax(); // fresh run: full stamina
     cameraX = 0; cameraY = 0;
     const { k, offsetX } = launcherTransform();
@@ -3738,7 +3741,6 @@
     // Centre him on the piston, same as the flight start position.
     const { k, offsetX } = launcherTransform();
     player.x = LAY.VX * k + offsetX;
-    powerLevel = 0; flyAngle = 0; flySpeed = 0;
     maxBoostUntil = 0;
     resetBirdFatigue();
     // Send every collected paper item into the furnace; each arriving item
@@ -4643,12 +4645,22 @@
       if(cont.classList.contains('ready') && !$('loading-screen').classList.contains('hidden')){
         e.preventDefault(); cont.click(); return; // same as clicking Continue
       }
+      if(!introActive && !gameStarted
+          && $('loading-screen').classList.contains('hidden')
+          && $('intro-screen').classList.contains('hidden')
+          && !$('menu-screen').classList.contains('hidden') && !tutorial.isActive()){
+        e.preventDefault(); $('menu-play').click(); return; // menu's default action
+      }
       if(dialogueOpen){e.preventDefault();advanceDialogue();return;}
       if(tutorial.isActive() && $('tutorial-chat').classList.contains('show')){
         e.preventDefault(); $('tutorial-chat').classList.remove('show');
         openDialogue([{ character:'jc', content:'Ho ho ho!' }],
           () => { if (tutorial.isActive()) tutorial.showPlay(); });
         return;
+      }
+      const tutorialPlay = $('tutorial-play');
+      if(tutorial.isActive() && !tutorialPlay.disabled && tutorialPlay.classList.contains('visible')){
+        e.preventDefault(); tutorialPlay.click(); return;
       }
       if(scene === 'hub' && touchingShopDoor()){ e.preventDefault(); enterShop(); return; }
       if(upgradeModalOpen){ e.preventDefault(); closeUpgradeModal(); return; }
@@ -4935,9 +4947,9 @@
     track.fadingOut = true;
     fadeTrack(track, 0, seconds, true);
   }
-  const startLaunchTheme = () => startTrack(launchTrack, 0, () => gameStarted && aiming && !paused, SCENE_FADE_SECONDS);
+  const startLaunchTheme = () => startTrack(launchTrack, 0, () => gameStarted && aiming && !paused);
   const stopLaunchTheme = () => fadeOutTrack(launchTrack);
-  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !flightApexed && !paused, SCENE_FADE_SECONDS);
+  const startFlightTheme = () => startTrack(flightTrack, FLIGHT_THEME_OFFSET, () => gameStarted && active && !flightApexed && !paused);
   const stopFlightTheme = () => fadeOutTrack(flightTrack);
   function startLongWalkMusic() {
     longWalkShouldPlay = true;
@@ -5207,6 +5219,7 @@
     { url: 'tutorial-screen.png', type: 'image' },
     { url: 'sprites/jc-main.webp', type: 'image' },
     { url: 'sprites/jc-fly.png', type: 'image' },
+    { url: 'sprites/jc-fall.png', type: 'image' },
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
@@ -5303,6 +5316,7 @@
     $('game-title').classList.add('show');
     setTimeout(() => $('game-subtitle').classList.add('show'), 2000);
     ensureNorthPole();
+    $('menu-play').focus();
   }
   $('loading-continue').addEventListener('click', () => {
     getAudioCtx().resume().catch(() => {});
