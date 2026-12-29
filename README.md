@@ -87,7 +87,7 @@ One IIFE in `index.html`:
 
 ## Assets
 
-- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump-2.png`, `jc-idle.png`, `jc-main.webp`)
+- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump-3.png`, `jc-idle.png`, `jc-fly-5.png`); `jc-main.webp` for the menu and celebration art
 - `music/` — intro, launch and flight themes
 - `fonts/molle.woff2` — display font for the game title
 - `dialogue.json` — shop-owner dialogue (`welcome` on the first visit, `ambient` picked at random afterwards)
@@ -103,8 +103,8 @@ One IIFE in `index.html`:
 
 | Title | Description | Done |
 |---|---|---|
-| Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ❌ |
-| Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ❌ |
+| Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ✅ |
+| Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ✅ |
 | More steam! | More steam, and even MORE steam when the machine is working | ❌ |
 | Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ❌ |
 | Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
