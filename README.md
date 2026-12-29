@@ -114,10 +114,11 @@ One IIFE in `index.html`:
 
 | Title | Description | Done |
 |---|---|---|
-| Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
-| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | ❌ |
 | More steam! | More steam, and even MORE steam when the machine is working | ❌ |
-| Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ❌ |
+| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | 🚀 |
+| Enter to play | Play button after tutorial should say Play ⏎ | 🚀 |
+| Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ✅ |
+| Fall sprite | Fall sprite for descent | ❌ |
 | Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ✅ |
 | Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ✅ |
 | Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ✅ |
@@ -129,6 +130,7 @@ One IIFE in `index.html`:
 | Title | Description | Fixed |
 |---|---|---|
 | Remove flight particles | Remove jetpack burn particle effect | ❌ |
+| Consistent casing for buttons | Uppercase (flight debrief done button) | ❌ |
 | Fix rocket sprite | Fins are wrong way round, quality too small | ❌ |
 | Fix airliner sprite | Low quality | ❌ |
 | Upgrades shelves too low | Move the shelves up so the Jonathan does not cover them when he walks past | ✅ |
