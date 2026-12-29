@@ -99,28 +99,38 @@ One IIFE in `index.html`:
 - Lightning doesn't hit Jonathan yet (visual only).
 - The tutorial character is a DOM element; the game is canvas.
 
-## Features
+## Features | Major
 
 | Title | Description | Done |
 |---|---|---|
-| Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ✅ |
-| Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ✅ |
+| Dialogue-based upgrades system | talk to shopkeeper prompt shows when you have things he wants, and he offers you an item (worm, grass, clover, mouse etc) in return | ❌ |
+| Environment suit required for atmosphere milestones | Lightning suit and space suit for upper levels | ❌ |
+| Intro video / animation / text | Add assets and text, fix font | ❌ |
+| Publish | Make downloadable electron app | ❌ |
+| Collectibles | Jonathan should collect items during flight to use for purchasing upgrades | ✅ |
+| Save game automatically | Store game state locally and resume when the game is opened and Play is clicked next time. Add a menu option to start a new game. | ✅ |
+
+## Features | Minor
+
+| Title | Description | Done |
+|---|---|---|
+| Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
+| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | ❌ |
 | More steam! | More steam, and even MORE steam when the machine is working | ❌ |
 | Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ❌ |
-| Enter to play | Play button after tutorial should say Play ⏎ | ❌ |
-| Collectibles | Jonathan should collect items during flight to use for purchasing upgrades | ❌ |
-| Jonathan's start position | Currently he walks to the centre of the screen. Instead I'd like for him to walk until he's just past the shop, on the snow. | ❌ |
-| One chat per shop | Should only be able to speak to the shopkeeper once per visit | ❌ |
-| Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ❌ |
-| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | ❌ |
-| Save game automatically | Store game state locally and resume when the game is opened and Play is clicked next time. Add a menu option to start a new game. | ❌ |
+| Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ✅ |
+| Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ✅ |
+| Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ✅ |
+| One chat per shop | Should only be able to speak to the shopkeeper once per visit | ✅ |
 <!-- |---|---|---| -->
 
 ## Bugs
 
-### Outstanding
 | Title | Description | Fixed |
 |---|---|---|
+| Remove flight particles | Remove jetpack burn particle effect | ❌ |
+| Fix rocket sprite | Fins are wrong way round, quality too small | ❌ |
+| Fix airliner sprite | Low quality | ❌ |
 | Upgrades shelves too low | Move the shelves up so the Jonathan does not cover them when he walks past | ✅ |
 | Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ✅ |
 | Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ✅ |
