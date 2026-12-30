@@ -852,9 +852,9 @@
     ctx.arc(19,0,13,0,Math.PI*2); ctx.fill(); ctx.restore();
   }
   const flightSprite = new Image();
-  flightSprite.src = 'sprites/jc-fly-2.png';
+  flightSprite.src = 'sprites/jc-fly.png';
   const fallSprite = new Image();
-  fallSprite.src = 'sprites/jc-fall-2.png';
+  fallSprite.src = 'sprites/jc-fall.png';
   const FLY_SHEET = { cols: 4, rows: 4, frames: 16, ms: 60 };
   const FLY_CELL_HEIGHT = 83; // preserves the old flight sprite's visible height (~74px)
   function flightSheetFrame() {
@@ -2670,11 +2670,75 @@
     drawLauncherAssembly(HUB_K, HUB_OX, HUB_OY, LAUNCHER_HUB_RANGE);
   }
 
+  function drawHubNorthPole() {
+    const cx = W / 2;
+    const poleTop = 32, baseY = GROUND;
+    const poleW = 24; // about the launcher piston chamber's width at hub scale
+    const x = cx - poleW / 2;
+    ctx.save();
+    // Soft shadow on the snow.
+    ctx.fillStyle = 'rgba(28, 44, 74, .25)';
+    ctx.beginPath(); ctx.ellipse(cx, baseY, poleW * 1.1, 5, 0, 0, Math.PI * 2); ctx.fill();
+    // Cylindrical candy-cane pole: white base with slanted red bands, clipped
+    // inside the pole, then a highlight/shadow pass for the rounded look.
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x, poleTop, poleW, baseY - poleTop); ctx.clip();
+    ctx.fillStyle = '#f7fbff';
+    ctx.fillRect(x, poleTop, poleW, baseY - poleTop);
+    ctx.save();
+    ctx.translate(cx, poleTop);
+    ctx.rotate(0.28); // bands tilt slightly down to the right, like a real pole
+    ctx.fillStyle = '#c62828';
+    const band = 15, gap = 32;
+    for (let yy = -baseY * 2; yy < baseY * 2; yy += gap) {
+      ctx.fillRect(-W, yy, W * 2, band);
+    }
+    ctx.restore();
+    const shade = ctx.createLinearGradient(x, 0, x + poleW, 0);
+    shade.addColorStop(0, 'rgba(255,255,255,.55)');
+    shade.addColorStop(.22, 'rgba(255,255,255,.14)');
+    shade.addColorStop(.55, 'rgba(0,0,0,0)');
+    shade.addColorStop(.82, 'rgba(20,38,70,.22)');
+    shade.addColorStop(1, 'rgba(12,24,48,.42)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(x, poleTop, poleW, baseY - poleTop);
+    ctx.restore();
+    ctx.strokeStyle = '#4a1f24';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x, poleTop, poleW, baseY - poleTop);
+    // Glossy green-gold finial ball on top, as in the reference.
+    ctx.fillStyle = '#5f6b2a';
+    ctx.beginPath(); ctx.arc(cx, poleTop - 4, 13.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#9aa84c';
+    ctx.beginPath(); ctx.arc(cx, poleTop - 4, 12, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.55)';
+    ctx.beginPath(); ctx.arc(cx - 3.5, poleTop - 8, 3.2, 0, Math.PI * 2); ctx.fill();
+    // Sign board with snow settled along the top.
+    const signW = 176, signH = 48, signX = cx - signW / 2, signY = 120;
+    ctx.fillStyle = 'rgba(28, 44, 74, .18)';
+    ctx.fillRect(signX + 4, signY + 6, signW, signH);
+    roundRect(signX, signY, signW, signH, 8, '#fffdf8', '#b01e1e');
+    ctx.strokeStyle = 'rgba(176, 30, 30, .45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(signX + 5, signY + 5, signW - 10, signH - 10);
+    ctx.fillStyle = '#b01e1e';
+    ctx.font = '800 21px Georgia, "Times New Roman", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('The North Pole', cx, signY + signH / 2 + 1);
+    ctx.textAlign = 'start';
+    ctx.textBaseline = 'alphabetic';
+    drawSnowCap(signX + 2, signY, signW - 4, 5);
+    // Snow gathered at the base of the pole.
+    drawSnowCap(cx - 28, baseY + 2, 56, 6);
+    ctx.restore();
+  }
   function drawHub() {
     drawSkyAndClouds();
     drawGroundStrip();
     drawShopBuilding();
     drawLauncherModule();
+    drawHubNorthPole();
     drawLauncherEggs(HUB_K, HUB_OX, HUB_OY, LAUNCHER_HUB_RANGE);
     drawPlayer(86);
     drawWeatherFront();
