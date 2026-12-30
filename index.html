@@ -97,17 +97,25 @@
   #intro-screen { position:absolute; inset:0; z-index:15; background:#000;
     display:flex; align-items:center; justify-content:center; overflow:hidden; }
   #intro-screen.hidden { display:none; }
-  #intro-text { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-    padding:0 52px; text-align:center; color:#f1efea;
-    font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-style:normal; font-size:clamp(18px, 2.7vw, 32px); line-height:1.5; white-space:pre-line;
-    text-shadow:.03em 0 0 #a8171f, -.03em 0 0 #a8171f, 0 .03em 0 #a8171f, 0 -.03em 0 #a8171f;
-    animation:intro-text-in .6s ease-out both; }
-  #intro-text.hidden, #intro-video.hidden { display:none; }
+  #intro-snow { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none;
+    background:transparent; }
+  #intro-snow.hidden { display:none; }
+  #intro-title { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:10px; padding:0 48px; text-align:center; pointer-events:none;
+    animation:intro-text-in .8s ease-out both; }
+  #intro-title.hidden, #intro-video.hidden { display:none; }
+  #intro-title-main { font-family:'Molle', Georgia, serif; font-style:italic; font-weight:400;
+    font-size:clamp(36px, 7vw, 80px); line-height:1.05; color:#f1efea;
+    text-shadow:.035em 0 0 #a8171f, -.035em 0 0 #a8171f, 0 .035em 0 #a8171f, 0 -.035em 0 #a8171f,
+      .025em .025em 0 #a8171f, -.025em .025em 0 #a8171f, .025em -.025em 0 #a8171f, -.025em -.025em 0 #a8171f; }
+  #intro-title-sub { font-family:'Molle', Georgia, serif; font-style:italic;
+    font-size:clamp(20px, 3.4vw, 42px); line-height:1.2; color:#d62828;
+    text-shadow:.05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff,
+      .035em .035em 0 #fff, -.035em .035em 0 #fff, .035em -.035em 0 #fff, -.035em -.035em 0 #fff; }
   #intro-video { width:100%; height:100%; object-fit:contain; background:#000; }
-  #intro-skip { position:absolute; right:24px; bottom:24px; z-index:2;
+  #intro-skip { position:absolute; right:24px; bottom:24px; z-index:3;
     background:rgba(23,52,92,.9); color:#e8f0ff; border:1px solid #52668e;
-    font:800 13px system-ui, sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+    font:800 13px system-ui, sans-serif; letter-spacing:.04em; }
   #intro-skip:hover { background:#17345c; color:#fff; }
   @keyframes intro-text-in {
     from { opacity:0; transform:translateY(8px); }
@@ -380,9 +388,13 @@
       </div>
     </div>
     <div id="intro-screen" class="hidden" role="dialog" aria-label="Introduction">
-      <div id="intro-text" class="hidden"></div>
       <video id="intro-video" class="hidden" playsinline preload="auto"></video>
-      <button id="intro-skip" type="button">Skip intro</button>
+      <canvas id="intro-snow" class="hidden" width="720" height="440"></canvas>
+      <div id="intro-title" class="hidden">
+        <div id="intro-title-main">Jonathan Christmas</div>
+        <div id="intro-title-sub">a man of mirth</div>
+      </div>
+      <button id="intro-skip" type="button">Menu ⏎</button>
     </div>
     <div id="pause-screen" class="hidden">
       <div class="pause-card">
@@ -503,19 +515,16 @@
   // Each upgrade is a straight trade for paper items instead of cash.
   const UPGRADE_TRADES = {
     grass: { type: 'paper-kite', count: 5 },
-    clover: { type: 'paper-hymn', count: 5 },
-    worm: { type: 'paper-plane', count: 5 },
-    mouse: { type: 'paper-card', count: 5 },
-    birdcage: { type: 'paper-plane', count: 10 },
-    'feed-birds': { type: 'paper-hymn', count: 5 },
-    partridge: { type: 'paper-kite', count: 15 },
-    'bird-brain': { type: 'paper-card', count: 20 }
+    clover: { type: 'paper-hymn', count: 10 },
+    worm: { type: 'paper-plane', count: 20 },
+    mouse: { type: 'paper-card', count: 50 }
   };
+  const SPECIAL_UPGRADES = ['birdcage', 'partridge', 'feed-birds', 'bird-brain'];
   const PAPER_PLURALS = {
     'paper-card': 'Christmas cards', 'paper-hymn': 'hymn sheets',
     'paper-plane': 'paper planes', 'paper-kite': 'paper kites'
   };
-  const NUMBER_WORDS = { 5: 'five', 10: 'ten', 15: 'fifteen', 20: 'twenty' };
+  const NUMBER_WORDS = { 5: 'five', 10: 'ten', 15: 'fifteen', 20: 'twenty', 50: 'fifty' };
   const TRADE_ASKS = {
     'paper-card': n => `I haven't sent any Christmas cards yet, I need about ${n}, do you think you could get some for me?`,
     'paper-hymn': n => `The carol service is short of hymn sheets, I need about ${n}, do you think you could get some for me?`,
@@ -982,6 +991,7 @@
     stopWind(true);
     stopTrack(flightTrack);
     stopTrack(launchTrack);
+    playOneShot(impactTrackForSpeed(sp));
     landingImpact = { elapsed: 0, depth, speed: sp };
     landingSnow = [];
     for (let i = 0; i < count; i++) {
@@ -1305,9 +1315,10 @@
   let cash = 0;
   const shopBirds = [];     // birds released by Bird brain, roaming both shop rooms
   const shopEggs = [];      // { type, room, x } waiting on the shop floor to be collected
+  const shopStoredPaper = emptyPaperCounts(); // paper trades received, one shelf per type
   const launcherEggs = [];  // { type, flightsLeft } collected eggs waiting to hatch
   let shopNotice = '', shopNoticeUntil = 0;
-  let sellModalOpen = false, sellRAF = 0, shopChatThisVisit = false;
+  let sellModalOpen = false, sellRAF = 0, shopVisitStage = 0; // 0 trade, 1 follow-up chat, 2 done
   const SELL_GREETINGS = [
     'Any paper for me this time?',
     'I need some paper!',
@@ -2434,6 +2445,49 @@
     drawWeatherFront();
     drawVignette();
   }
+  function drawLaunchTitle() {
+    if (scene !== 'flight') return;
+    const now = performance.now();
+    if (now >= launchSlowMoUntil) return;
+    const u = 1 - (launchSlowMoUntil - now) / (LAUNCH_SLOWMO_SECONDS * 1000);
+    const stages = [
+      [1/8, 'JO'],
+      [2/8, 'JONA'],
+      [3/8, 'JONATHAN'],
+      [5/8, 'JONATHAN CHRIST'],
+      [7/8, 'JONATHAN CHRISTMAS!']
+    ];
+    let text = '';
+    for (const [at, value] of stages) if (u >= at) text = value;
+    if (!text) return;
+    const x = W / 2, y = 96;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 36px Georgia, "Times New Roman", serif';
+    ctx.lineJoin = 'round';
+    const glow = ctx.createRadialGradient(x, y, 8, x, y, 260);
+    glow.addColorStop(0, 'rgba(255, 209, 102, 0.22)');
+    glow.addColorStop(1, 'rgba(255, 209, 102, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(x, y, 260, 0, Math.PI * 2); ctx.fill();
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = 'rgba(18, 12, 7, 0.85)';
+    ctx.strokeText(text, x, y);
+    const grad = ctx.createLinearGradient(x - 240, y - 20, x + 240, y + 20);
+    grad.addColorStop(0, '#ffffff');
+    grad.addColorStop(0.5, '#ffd166');
+    grad.addColorStop(1, '#ff4d4d');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = 'rgba(255, 209, 102, 0.75)';
+    ctx.shadowBlur = 10;
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.strokeText(text, x, y);
+    ctx.restore();
+  }
   function draw() {
     if (scene === 'intro' || scene === 'hub') drawHub();
     else if (scene === 'sleigh') drawSleighArea();
@@ -2441,6 +2495,7 @@
     else if (scene === 'shop') drawShopInterior();
     else if (scene === 'wild') drawWild();
     else drawFlight();
+    drawLaunchTitle();
     drawMaxBoost();
     drawFurnaceBoost();
     drawInteractionPrompt();
@@ -2452,7 +2507,7 @@
     if (scene === 'shop') {
       if (shopRoom === 0) {
         if (player.x <= SHOP_EXIT_X) return shopExitBlocked ? '' : '⏎ to exit shop';
-        if (atShopCounter() && !shopChatThisVisit) return '⏎ to talk to shopkeeper';
+        if (atShopCounter() && shopVisitStage < 2) return '⏎ to talk to shopkeeper';
         return '';
       }
       return '';
@@ -3322,34 +3377,35 @@
       {
         id: 'grass', name: 'Grass', price: 10, available: true,
         desc: 'Geese love grazing.',
-        icon: 'upgrades/upgrade-grass.png'
+        icon: 'upgrades/upgrade-grass-2.png'
       },
       {
         id: 'clover', name: 'Clover', price: 10, available: true,
         desc: 'The fowl\'s favourite.',
-        icon: 'upgrades/upgrade-clover.png'
+        icon: 'upgrades/upgrade-clover-2.png'
       },
       {
         id: 'worm', name: 'Worm', price: 10, available: true,
         desc: 'Wrigglers for robins.',
-        icon: 'upgrades/upgrade-worm.png'
+        icon: 'upgrades/upgrade-worm-2.png'
       },
       {
         id: 'mouse', name: 'Mouse', price: 10, available: true,
         desc: 'Breakfast for barn owls.',
-        icon: 'upgrades/upgrade-mouse.png'
+        icon: 'upgrades/upgrade-mouse-2.png'
       },
       {
         id: 'birdcage', name: 'Birdcage', price: 20, available: true,
-        desc: 'Stops birds escaping after each flight.'
-      },
-      {
-        id: 'feed-birds', name: 'Birdfeed', price: 10, available: true,
-        desc: 'Increase bird stamina.'
+        desc: 'Stops birds escaping after each flight.',
+        icon: 'upgrades/upgrade-cage.png'
       },
       {
         id: 'partridge', name: 'Partridge in a pear tree', price: 30, available: true,
         desc: 'When walking back to base after a flight, partridges have a chance of appearing in the trees.'
+      },
+      {
+        id: 'feed-birds', name: 'Birdfeed', price: 10, available: true,
+        desc: 'Increase bird stamina.'
       },
       {
         id: 'bird-brain', name: 'Bird brain', price: 40, available: true,
@@ -3549,31 +3605,121 @@
     ctx.fillStyle = '#ffd98a'; ctx.font = 'bold 10px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText(label, x+38, GROUND-140);
   }
+  // Placeholder icons for the bird upgrades without final artwork.
+  function drawSpecialUpgradeIcon(id, cx, cy, size) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(size / 48, size / 48);
+    if (id === 'partridge') {
+      // Pear
+      ctx.fillStyle = '#5d6d1d';
+      ctx.beginPath(); ctx.ellipse(0, 7, 14, 16, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -2, 10, 11, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c8d94a';
+      ctx.beginPath(); ctx.ellipse(0, 7, 12, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(0, -2, 8, 9, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath(); ctx.ellipse(-4, 3, 3, 5, -0.35, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(2, -17); ctx.stroke();
+      ctx.fillStyle = '#2f7d4f';
+      ctx.beginPath(); ctx.ellipse(8, -13, 7, 4, -0.4, 0, Math.PI * 2); ctx.fill();
+    } else if (id === 'feed-birds') {
+      // Bird feed sack with grain
+      ctx.fillStyle = '#4a2f1c';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-13, -11, 26, 29, 5); else ctx.rect(-13, -11, 26, 29);
+      ctx.fill();
+      ctx.fillStyle = '#b07a42';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(-11, -9, 22, 25, 4); else ctx.rect(-11, -9, 22, 25);
+      ctx.fill();
+      ctx.fillStyle = '#4a2f1c';
+      ctx.beginPath(); ctx.moveTo(-9, -9); ctx.lineTo(0, -20); ctx.lineTo(9, -9); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c9a227';
+      ctx.beginPath(); ctx.moveTo(-6, -9); ctx.lineTo(0, -17); ctx.lineTo(6, -9); ctx.closePath(); ctx.fill();
+      for (const [gx, gy] of [[-5, 2], [2, 0], [5, 6], [-3, 8], [0, 12], [-7, 12]]) {
+        ctx.fillStyle = '#ffd166';
+        ctx.beginPath(); ctx.arc(gx, gy, 2, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = '#e03131'; ctx.fillRect(-8, 7, 16, 4);
+    } else if (id === 'bird-brain') {
+      // Bird's nest with eggs
+      ctx.strokeStyle = '#4a2f1c'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 2, 16, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.fillStyle = '#5a3a20';
+      ctx.beginPath(); ctx.ellipse(0, 8, 18, 8, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#7a4e2a';
+      ctx.beginPath(); ctx.ellipse(0, 5, 15, 6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3a2416'; ctx.lineWidth = 2;
+      for (const [x0, y0, x1, y1] of [[-15, 8, -6, 10], [-4, 12, 8, 10], [2, 7, 14, 9]]) {
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      }
+      ctx.fillStyle = '#fff8e7';
+      ctx.beginPath(); ctx.ellipse(-7, 1, 4, 5, -0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(2, -2, 4, 5, 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(9, 2, 3.5, 4.5, 0.3, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  function drawUpgradeToken(item, cx, bottomY, size) {
+    const cy = bottomY - size / 2;
+    if (SPECIAL_UPGRADES.includes(item.id) && item.id !== 'birdcage') {
+      drawSpecialUpgradeIcon(item.id, cx, cy, size);
+      return;
+    }
+    const idx = UPGRADE_BOXES.indexOf(item);
+    const img = upgradeImages[idx];
+    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
+    else { ctx.fillStyle = '#c9a227'; ctx.fillRect(cx - size / 2, cy - size / 2, size, size); }
+  }
   function drawShopShelves() {
-    // Raised so the bottom shelf clears Jonathan's head (his sprite top is y=314),
-    // and shifted right with the shopkeeper's counter.
+    // Top shelf: received paper items, one pile per type. Second shelf: the
+    // special bird upgrades. The lower two shelves stay bare.
     const X0 = 198, Y0 = 48, COL = 72, ROW = 66, COLS = 4;
-    const rows = Math.ceil(UPGRADE_BOXES.length / COLS);
-    const frameBottom = Y0 + (rows - 1)*ROW + 62;
+    const shelves = 4;
+    const frameBottom = Y0 + (shelves - 1)*ROW + 62;
+    const width = COLS * COL;
+    const slotW = width / COLS;
+    const paperOrder = ['paper-kite', 'paper-hymn', 'paper-plane', 'paper-card'];
     // frame
     ctx.fillStyle = '#3a2416';
     ctx.fillRect(X0-8, Y0-8, 8, frameBottom-(Y0-8));
-    ctx.fillRect(X0 + COLS*COL, Y0-8, 8, frameBottom-(Y0-8));
+    ctx.fillRect(X0 + width, Y0-8, 8, frameBottom-(Y0-8));
     shopBoxRects = [];
-    for (let i = 0; i < UPGRADE_BOXES.length; i++) {
-      const row = Math.floor(i / COLS), col = i % COLS;
-      const cx = X0 + col*COL + COL/2;
+    for (let row = 0; row < shelves; row++) {
       const shelfY = Y0 + row*ROW + 50;
-      // plank + bracket
-      ctx.fillStyle = '#5a3a20'; ctx.fillRect(cx-32, shelfY, 64, 8);
-      ctx.fillStyle = '#3a2416'; ctx.fillRect(cx-32, shelfY+8, 64, 4);
-      ctx.fillRect(cx-24, shelfY+8, 5, 8);
-      ctx.fillRect(cx+19, shelfY+8, 5, 8);
-      // box
-      const img = upgradeImages[i];
-      if (img.complete && img.naturalWidth) ctx.drawImage(img, cx-24, shelfY-48, 48, 48);
-      else { ctx.fillStyle = '#c9a227'; ctx.fillRect(cx-24, shelfY-48, 48, 48); }
-      shopBoxRects.push({ x: cx-24, y: shelfY-48, w: 48, h: 48, i });
+      // One long plank + brackets per shelf.
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(X0-2, shelfY, width+4, 8);
+      ctx.fillStyle = '#3a2416'; ctx.fillRect(X0-2, shelfY+8, width+4, 4);
+      for (const bx of [X0+14, X0+width/2-2.5, X0+width-19]) ctx.fillRect(bx, shelfY+8, 5, 8);
+      if (row === 0) {
+        paperOrder.forEach((type, col) => {
+          const n = shopStoredPaper[type] || 0;
+          if (!n) return;
+          const cx = X0 + col*slotW + slotW/2;
+          const size = 34;
+          for (let i = 0; i < n; i++) {
+            const jx = ((i * 17 + col * 5) % 13) - 6;
+            const jy = (i * 7 + col * 3) % 9;
+            const img = collectibleImages[type][0];
+            if (img.complete && img.naturalWidth)
+              ctx.drawImage(img, cx + jx - size/2, shelfY - jy - size, size, size);
+          }
+          ctx.fillStyle = '#ffefc9';
+          ctx.font = '700 10px ui-monospace, Menlo, monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText('×' + n, X0 + (col + 1)*slotW - 6, shelfY - 4);
+          ctx.textAlign = 'start';
+        });
+      } else if (row === 1) {
+        SPECIAL_UPGRADES.forEach((id, col) => {
+          const item = getUpgradeBox(id);
+          if (!item || item.owned) return;
+          const cx = X0 + col*slotW + slotW/2;
+          drawUpgradeToken(item, cx, shelfY - 2, 42);
+        });
+      }
     }
   }
   const suitImage = new Image();
@@ -3738,9 +3884,12 @@
       drawShopDoorway(24, 'EXIT');
       drawShopShelves();
 
-      // Counter and shop owner.
+      // Counter and shop owner. The upgrade currently being aimed for sits
+      // on the counter top.
       ctx.fillStyle = '#3a2416'; ctx.fillRect(SHOP_COUNTER_LEFT + 8, GROUND-72, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT - 16, 72);
       ctx.fillStyle = '#5a3a20'; ctx.fillRect(SHOP_COUNTER_LEFT, GROUND-82, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT, 14);
+      const target = currentShopTarget();
+      if (target) drawUpgradeToken(target, SHOP_COUNTER_LEFT + 40, GROUND - 82, 52);
       drawShopOwner(SHOP_OWNER_X, GROUND-82);
       // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
       const sx = SHOP_OWNER_X, sy = GROUND - 250;
@@ -3805,7 +3954,7 @@
     fadeTo(() => {
       scene = 'shop';
       shopRoom = 0;
-      shopChatThisVisit = false;
+      shopVisitStage = 0;
       closeUpgradeModal();
       closeSellDialogue();
       playAudioFaded(shopTheme, SHOP_THEME_VOLUME); // resumes where it was paused
@@ -3850,6 +3999,87 @@
     }
     return taken;
   }
+  function getUpgradeBox(id) { return UPGRADE_BOXES.find(b => b.id === id); }
+  function ownedSpawningBirds() {
+    return Object.keys(UPGRADE_TRADES).filter(id => hasUpgrade(id)).length;
+  }
+  function hasFiveOfEachBird() {
+    return BIRD_UPGRADES.every(up => flock.filter(b => b.type === up.type).length >= 5);
+  }
+  function nextPaperTradeItem() {
+    return UPGRADE_BOXES.find(b => UPGRADE_TRADES[b.id] && !b.owned);
+  }
+  function eligibleGiftUpgrade() {
+    const cage = getUpgradeBox('birdcage');
+    const pear = getUpgradeBox('partridge');
+    const feed = getUpgradeBox('feed-birds');
+    const brain = getUpgradeBox('bird-brain');
+    if (cage && !cage.owned && ownedSpawningBirds() >= 2) return cage;
+    if (cage && cage.owned && pear && !pear.owned && ownedSpawningBirds() === BIRD_UPGRADES.length) return pear;
+    if (cage && cage.owned && pear && pear.owned && feed && !feed.owned
+        && ownedSpawningBirds() === BIRD_UPGRADES.length && hasFiveOfEachBird()) return feed;
+    if (cage && cage.owned && pear && pear.owned && feed && feed.owned
+        && brain && !brain.owned && flock.length >= 75) return brain;
+    return null;
+  }
+  function currentShopTarget() {
+    return eligibleGiftUpgrade()
+      || nextPaperTradeItem()
+      || UPGRADE_BOXES.find(b => SPECIAL_UPGRADES.includes(b.id) && !b.owned);
+  }
+  function acceptBirdBrainGift(item) {
+    item.owned = true;
+    releaseBirdsToShop();
+    saveGame();
+    dialogueLines = [{ character: 'shop-owner',
+      content: "The more the merrier! They'll be right at home in the shop." }];
+    dialogueIndex = 0;
+    renderDialogue();
+  }
+  function buildGiftLines(item) {
+    if (item.id === 'birdcage') {
+      item.owned = true;
+      saveGame();
+      return [
+        { character: 'shop-owner', content: "Two kinds of birds already! You'll want somewhere to keep them between flights." },
+        { character: 'shop-owner', content: "Here — take this birdcage. It'll keep your flock safe on the launcher." },
+        { character: 'jc', content: "Thank you! They'll be right at home." }
+      ];
+    }
+    if (item.id === 'partridge') {
+      item.owned = true;
+      saveGame();
+      return [
+        { character: 'shop-owner', content: "All four kinds of birds, and a cage to keep them! I've been planting pear trees around the North Pole in the hope of attracting partridges." },
+        { character: 'shop-owner', content: "Take this pear. Maybe you'll meet a partridge in a pear tree on your way home." },
+        { character: 'jc', content: "A pear! How delightful." }
+      ];
+    }
+    if (item.id === 'feed-birds') {
+      item.owned = true;
+      saveGame();
+      return [
+        { character: 'shop-owner', content: "You've got at least five of every kind of bird in your flock now. You need to feed them to give them more stamina for flights." },
+        { character: 'shop-owner', content: "Take this bird feed — keep them fed and they'll fly longer." },
+        { character: 'jc', content: "Thank you! They look hungry." }
+      ];
+    }
+    if (item.id === 'bird-brain') {
+      return [
+        { character: 'shop-owner', content: "Seventy-five birds? That's a lot of beaks to feed. I've had a bird-brained idea!" },
+        { character: 'shop-owner', content: "Why not move the flock to the shop where they'll be more comfortable? They can peck around, take short flights, and lay eggs between yours." },
+        { character: 'shop-owner', content: "What do you say?", choices: [
+          { label: 'Move the flock to the shop', action: () => acceptBirdBrainGift(item) },
+          { label: 'Not yet', action: () => {
+            dialogueLines = [{ character: 'shop-owner', content: "No rush — the offer stands." }];
+            dialogueIndex = 0;
+            renderDialogue();
+          } }
+        ] }
+      ];
+    }
+    return null;
+  }
   function buildTradeLines(item) {
     const trade = UPGRADE_TRADES[item.id];
     if (!trade) return [];
@@ -3883,6 +4113,7 @@
       return;
     }
     takePaper(trade.type, trade.count);
+    shopStoredPaper[trade.type] = (shopStoredPaper[trade.type] || 0) + trade.count;
     item.owned = true;
     if (item.id === 'bird-brain') releaseBirdsToShop();
     saveGame();
@@ -3890,30 +4121,38 @@
     dialogueIndex = 0;
     renderDialogue();
   }
-  function startShopDialogue() {
-    if (shopChatThisVisit) return;
-    shopChatThisVisit = true;
-    let lines = [];
+  function startShopChat() {
+    let lines;
     if (!shopWelcomePlayed) {
       shopWelcomePlayed = true;
       lines = ((dialogueData && dialogueData.welcome) || []).slice();
-    }
-    const tradeItem = UPGRADE_BOXES.find(b => b.available && !b.owned && UPGRADE_TRADES[b.id]);
-    if (tradeItem) {
-      lines = lines.concat(buildTradeLines(tradeItem));
-    } else if (!lines.length) {
+    } else {
       lines = pickAmbientLines();
     }
-    openDialogue(lines);
+    if (lines.length) openDialogue(lines);
   }
   function talkToShopkeeper() {
     if (shopRoom !== 0 || dialogueOpen || sellModalOpen || !atShopCounter()) return;
-    if (shopChatThisVisit) {
+    if (shopVisitStage >= 2) {
       shopNotice = 'You have already chatted with the shopkeeper this visit.';
       shopNoticeUntil = performance.now() + 2000;
       return;
     }
-    startShopDialogue();
+    const tradeStage = shopVisitStage === 0;
+    shopVisitStage++;
+    // Any eligible gift takes priority in the current conversation.
+    const giftItem = eligibleGiftUpgrade();
+    if (giftItem) {
+      const giftLines = buildGiftLines(giftItem);
+      if (giftLines) { openDialogue(giftLines); return; }
+    }
+    if (tradeStage) {
+      const tradeItem = nextPaperTradeItem();
+      if (tradeItem) { openDialogue(buildTradeLines(tradeItem)); return; }
+      // No transaction available: use this conversation for the chat.
+      shopVisitStage = 2;
+    }
+    startShopChat();
   }
   function openDialogue(lines, onClose = null) {
     if (!lines || !lines.length) return;
@@ -3985,6 +4224,7 @@
     player.airborne = true;
     player.jumpV = 11;
     player.jumpStart = performance.now(); // restart the jump sheet from frame 0
+    playJumpSound();
   }
   function updateHub(dt) {
     const speed = 2.6;
@@ -4648,7 +4888,7 @@
     const dt=Math.min((time-lastTime||16.67)/16.67,2) / SLOW_FACTOR
       / (launchSlowMoActive() ? LAUNCH_SLOWMO_FACTOR : 1);
     lastTime=time;
-    updateStorm(dt); updateScenery(dt); update(dt); updateWalkSound(); syncHubAmbience(); syncWind(); draw(); requestAnimationFrame(frame);
+    updateStorm(dt); updateScenery(dt); update(dt); updateWalkSound(); syncHubAmbience(dt); syncWind(); draw(); requestAnimationFrame(frame);
   }
   function launch() {
     if (!gameStarted || paused || !aiming || transitioning || scene !== 'launcher') return;
@@ -4757,6 +4997,7 @@
         paperPrices: { ...paperPrices },
         cash,
         shopBirds: shopBirds.map(bird => ({ type: bird.type, room: bird.room })),
+        shopStoredPaper: { ...shopStoredPaper },
         shopEggs: shopEggs.map(egg => ({ type: egg.type, room: egg.room, x: egg.x })),
         launcherEggs: hasUpgrade('birdcage') ? launcherEggs.map(egg => ({ type: egg.type, flightsLeft: egg.flightsLeft })) : [],
         upgrades: {
@@ -4815,6 +5056,12 @@
         for (const type of PAPER_TYPES) {
           const n = Number(data.paperPrices[type]);
           if (Number.isFinite(n) && n > 0) paperPrices[type] = Math.round(n);
+        }
+      }
+      Object.assign(shopStoredPaper, emptyPaperCounts());
+      if (data.shopStoredPaper) {
+        for (const type of PAPER_TYPES) {
+          shopStoredPaper[type] = Math.max(0, Number(data.shopStoredPaper[type]) || 0);
         }
       }
       shopBirds.length = 0;
@@ -4879,9 +5126,10 @@
     rollPaperPrices();
     shopBirds.length = 0;
     shopEggs.length = 0;
+    Object.assign(shopStoredPaper, emptyPaperCounts());
     launcherEggs.length = 0;
     shopNotice = ''; shopNoticeUntil = 0;
-    shopChatThisVisit = false;
+    shopVisitStage = 0;
     shopWelcomePlayed = false;
     for (const box of UPGRADE_BOXES) box.owned = false;
     SUIT_ITEM.owned = true;
@@ -4975,6 +5223,7 @@
     if(paused) return;
     if(e.code==='Enter'){
       if(e.repeat) return;
+      if(introActive){ e.preventDefault(); finishIntro(); return; }
       const cont = $('loading-continue');
       if(cont.classList.contains('ready') && !$('loading-screen').classList.contains('hidden')){
         e.preventDefault(); cont.click(); return; // same as clicking Continue
@@ -5109,6 +5358,7 @@
       jumping = true;
       jumpText.classList.remove('show');
       setChar('jump');
+      playJumpSound();
       const facing = dir !== 0 ? dir : lastDir;
       jumpFacing = facing === -1 ? -1 : 1;
       jumpAnim = walker.animate(jumpFrames(jumpFacing), { duration:560 * SLOW_FACTOR, easing:'ease-out' });
@@ -5308,20 +5558,26 @@
   }
 
   // ---- Ambience ----------------------------------------------------------
-  // Gameplay ambience loops in the hub, on the launcher (until he mounts the
-  // launchpad) and in the sleigh area. It pauses when he mounts, enters the
-  // shop, launches or walks home, and restarts from the beginning when it
-  // resumes.
+  // Gameplay ambience plays occasionally in the hub, on the launcher (until he
+  // mounts the launchpad) and in the sleigh area. After 30 seconds in the same
+  // outdoor scene it plays once through, then resets the 30-second wait. It is
+  // silent in the shop, on the launchpad and during flight.
+  const HUB_AMBIENCE_DELAY_SECONDS = 30;
   const hubAmbience = makeTrack('./music/gameplay-ambience.mp3', 0.35);
   let hubAmbienceLoading = false, hubAmbienceSuppressed = false;
-  function hubAmbienceWanted() {
-    if (hubAmbienceSuppressed || !gameStarted || paused) return false;
-    if (scene === 'hub' || scene === 'intro' || scene === 'sleigh') return true;
-    return scene === 'launcher' && !aiming && !active;
+  let hubAmbienceSceneKey = null, hubAmbienceDwell = 0;
+  function hubAmbienceSceneId() {
+    if (!gameStarted) return null;
+    if (scene === 'hub' || scene === 'intro') return 'hub';
+    if (scene === 'sleigh') return 'sleigh';
+    if (scene === 'launcher' && !aiming && !active) return 'launcher';
+    return null;
   }
   function stopHubAmbience() {
     hubAmbienceSuppressed = true;
     hubAmbienceLoading = false;
+    hubAmbienceSceneKey = null;
+    hubAmbienceDwell = 0;
     fadeOutTrack(hubAmbience);
   }
   function startHubAmbience(force = false) {
@@ -5329,32 +5585,66 @@
       hubAmbienceSuppressed = false;
       if (hubAmbience.source && hubAmbience.fadingOut) stopTrack(hubAmbience);
     }
-    if (!hubAmbienceWanted() || hubAmbience.source || hubAmbienceLoading) return;
+    if (hubAmbienceSuppressed || !gameStarted || paused) return;
+    const key = hubAmbienceSceneId();
+    if (!key) return;
+    if (key !== hubAmbienceSceneKey) {
+      const continuePlaying = hubAmbience.source && !hubAmbience.fadingOut;
+      hubAmbienceSceneKey = key;
+      hubAmbienceLoading = false;
+      if (!continuePlaying) hubAmbienceDwell = 0;
+      return;
+    }
+    if (hubAmbience.source || hubAmbienceLoading) return;
+    if (hubAmbienceDwell < HUB_AMBIENCE_DELAY_SECONDS) return;
     hubAmbienceLoading = true;
     const ctx = getAudioCtx();
     ctx.resume().catch(() => {});
     loadTrack(hubAmbience).then(buf => {
       hubAmbienceLoading = false;
-      if (!buf || hubAmbience.source || !hubAmbienceWanted()) return;
+      if (!buf || hubAmbience.source || hubAmbienceSuppressed || paused) return;
+      if (hubAmbienceSceneId() !== hubAmbienceSceneKey) return;
+      if (hubAmbienceDwell < HUB_AMBIENCE_DELAY_SECONDS) return;
       hubAmbience.fadeToken++;
       hubAmbience.fadingOut = false;
       const src = ctx.createBufferSource();
       src.buffer = buf;
-      src.loop = true;
-      src.loopStart = 0;
-      src.loopEnd = buf.duration;
+      src.loop = false;
       const gain = ctx.createGain();
       gain.gain.value = 0;
       src.connect(gain).connect(ctx.destination);
+      src.onended = () => {
+        if (hubAmbience.source !== src) return;
+        try { src.disconnect(); } catch (e) {}
+        if (hubAmbience.gain) { try { hubAmbience.gain.disconnect(); } catch (e) {} hubAmbience.gain = null; }
+        hubAmbience.source = null;
+        hubAmbienceDwell = 0; // start the 30-second wait again after the track finishes
+      };
       src.start(0, 0);
       hubAmbience.source = src;
       hubAmbience.gain = gain;
       fadeTrack(hubAmbience, hubAmbience.volume, SCENE_FADE_SECONDS);
     });
   }
-  function syncHubAmbience() {
-    if (hubAmbienceWanted()) startHubAmbience();
-    else if (hubAmbience.source) stopHubAmbience();
+  function syncHubAmbience(dt = 1) {
+    if (!gameStarted || paused) return;
+    const key = hubAmbienceSceneId();
+    if (!key) {
+      if (hubAmbience.source) stopHubAmbience();
+      else { hubAmbienceSceneKey = null; hubAmbienceDwell = 0; }
+      return;
+    }
+    if (hubAmbienceSuppressed) return;
+    if (key !== hubAmbienceSceneKey) {
+      const continuePlaying = hubAmbience.source && !hubAmbience.fadingOut;
+      hubAmbienceSceneKey = key;
+      hubAmbienceLoading = false;
+      if (!continuePlaying) hubAmbienceDwell = 0;
+      return;
+    }
+    if (hubAmbience.source || hubAmbienceLoading) return;
+    hubAmbienceDwell += dt / 60;
+    if (hubAmbienceDwell >= HUB_AMBIENCE_DELAY_SECONDS) startHubAmbience();
   }
 
   // Shop music: an Audio element so a pause keeps its position for next visit.
@@ -5390,17 +5680,51 @@
   // Footsteps: snow outside, wood inside the shop, looping while Jonathan walks.
   const walkTrackSnow = makeTrack('./sfx/walking-loop-snow.mp3', 0.4);
   const walkTrackWood = makeTrack('./sfx/walking-loop-wood.mp3', 0.4);
+  function isWalkingNow() {
+    return tutorial.isActive() ? tutorial.isWalking() : (player.walking && !player.airborne);
+  }
   function updateWalkSound() {
-    const walking = !paused && !transitioning &&
-      (tutorial.isActive() ? tutorial.isWalking() : player.walking);
+    const walking = !paused && !transitioning && isWalkingNow();
     const inShop = scene === 'shop';
     const track = inShop ? walkTrackWood : walkTrackSnow;
     const other = inShop ? walkTrackSnow : walkTrackWood;
     stopTrack(other); // never let the other surface's loop carry into this scene
     if (walking) startTrack(track, 0, () => !paused && !transitioning &&
-      (tutorial.isActive() ? tutorial.isWalking() : player.walking) &&
-      ((scene === 'shop') === inShop));
+      isWalkingNow() && ((scene === 'shop') === inShop));
     else stopTrack(track);
+  }
+  // One-shot sound effects (preloaded in preloadAssets below).
+  const jumpTracks = Array.from({ length: 5 }, (_, i) => makeTrack(`./sfx/jump-${i + 1}.mp3`, 0.45));
+  const impactTracks = Array.from({ length: 5 }, (_, i) => makeTrack(`./sfx/impact-${i + 1}.mp3`, 0.65));
+  function playOneShot(track) {
+    if (!track) return;
+    const ctx = getAudioCtx();
+    ctx.resume().catch(() => {});
+    const play = buf => {
+      if (!buf) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const gain = ctx.createGain();
+      gain.gain.value = track.volume;
+      src.connect(gain).connect(ctx.destination);
+      src.onended = () => {
+        try { src.disconnect(); gain.disconnect(); } catch (e) {}
+      };
+      src.start(0);
+    };
+    if (track.buffer) play(track.buffer);
+    else loadTrack(track).then(play);
+  }
+  function playJumpSound() {
+    playOneShot(jumpTracks[Math.floor(Math.random() * jumpTracks.length)]);
+  }
+  // 1-2: lowest impacts; 3-5: progressively faster impacts.
+  function impactTrackForSpeed(speed) {
+    if (speed < 30) return impactTracks[0];
+    if (speed < 45) return impactTracks[1];
+    if (speed < 70) return impactTracks[2];
+    if (speed < 100) return impactTracks[3];
+    return impactTracks[4];
   }
 
   // Wind: in the launcher when Jonathan is not loaded in it, and during the
@@ -5506,59 +5830,109 @@
   }
 
   // ---- Intro sequence ----------------------------------------------------
-  // Placeholder text/video sequence shown after loading and before the menu.
-  // Replace the texts and video src paths when final intro media arrives.
-  const INTRO_SEQUENCE = [
-    { type: 'text', text: 'The North Pole. Christmas Eve.', duration: 2600 },
-    { type: 'video', src: 'shock-lightning.mp4' },
-    { type: 'text', text: 'Jonathan Christmas looks up at the stars...', duration: 2600 },
-    { type: 'video', src: 'death-lightning.mp4' },
-    { type: 'text', text: 'And so begins a most remarkable flight.', duration: 2600 }
-  ];
-  let introActive = false, introIndex = 0, introTimer = 0;
+  const INTRO_VIDEO_SRC = 'video/intro/jc-intro-no-audio.mp4';
+  const introTheme = new Audio('music/man-of-mirth/intro.mp3');
+  introTheme.loop = true;
+  introTheme.volume = 0.45;
+  let introActive = false;
+  const introSnowFavicon = new Image();
+  introSnowFavicon.src = 'favicon.png';
+  let introSnowFlakes = [], introSnowRAF = 0;
+  function stopIntroSnow() {
+    if (introSnowRAF) cancelAnimationFrame(introSnowRAF);
+    introSnowRAF = 0;
+    introSnowFlakes = [];
+    const canvas = $('intro-snow');
+    canvas.classList.add('hidden');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+  function startIntroSnow() {
+    const canvas = $('intro-snow');
+    const sctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    canvas.classList.remove('hidden');
+    introSnowFlakes = Array.from({ length: 120 }, (_, i) => {
+      const face = i % 13 === 0; // a few of the snowflakes are the Jonathan Christmas favicon
+      return {
+        x: Math.random() * cw,
+        y: Math.random() * ch,
+        r: face ? 14 + Math.random() * 9 : 0.8 + Math.random() * 2.0,
+        speed: face ? 0.7 + Math.random() * 0.6 : 0.8 + Math.random() * 1.9,
+        drift: (Math.random() - 0.5) * 0.7,
+        alpha: face ? 0.92 : 0.45 + Math.random() * 0.45,
+        rot: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 0.025,
+        face
+      };
+    });
+    let last = performance.now();
+    const tick = now => {
+      const dt = Math.min((now - last) / 16.667 || 1, 2);
+      last = now;
+      sctx.clearRect(0, 0, cw, ch);
+      for (const f of introSnowFlakes) {
+        f.x += f.drift * dt;
+        f.y += f.speed * dt;
+        f.rot += f.spin * dt;
+        const margin = f.face ? 50 : 6;
+        if (f.y > ch + margin) { f.y = -margin; f.x = Math.random() * cw; }
+        if (f.x < -margin) f.x += cw + margin * 2;
+        else if (f.x > cw + margin) f.x -= cw + margin * 2;
+        sctx.save();
+        sctx.globalAlpha = f.alpha;
+        if (f.face) {
+          if (introSnowFavicon.complete && introSnowFavicon.naturalWidth) {
+            sctx.translate(f.x, f.y);
+            sctx.rotate(f.rot);
+            sctx.drawImage(introSnowFavicon, -f.r, -f.r, f.r * 2, f.r * 2);
+          } else {
+            sctx.fillStyle = '#ffffff';
+            sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sctx.fill();
+          }
+        } else {
+          sctx.fillStyle = '#ffffff';
+          sctx.beginPath(); sctx.arc(f.x, f.y, f.r, 0, Math.PI * 2); sctx.fill();
+        }
+        sctx.restore();
+      }
+      if (introActive) introSnowRAF = requestAnimationFrame(tick);
+      else stopIntroSnow();
+    };
+    introSnowRAF = requestAnimationFrame(tick);
+  }
   function hideLoadingScreen() {
     const screen = $('loading-screen');
     if (screen.classList.contains('hidden')) return;
     screen.classList.add('fading');
     setTimeout(() => screen.classList.add('hidden'), 400);
   }
-  function startIntro() {
-    if (introActive) return;
-    introActive = true;
-    introIndex = 0;
-    hideLoadingScreen();
-    $('intro-screen').classList.remove('hidden');
-    playIntroStep();
-  }
-  function playIntroStep() {
+  function showIntroTitle() {
     if (!introActive) return;
-    const step = INTRO_SEQUENCE[introIndex];
-    const textEl = $('intro-text');
     const video = $('intro-video');
-    clearTimeout(introTimer);
     video.pause();
     video.onended = null;
     video.onerror = null;
     video.classList.add('hidden');
-    textEl.classList.add('hidden');
-    if (!step) { finishIntro(); return; }
-    if (step.type === 'text') {
-      textEl.textContent = step.text;
-      void textEl.offsetWidth;
-      textEl.classList.remove('hidden');
-      introTimer = setTimeout(() => { introIndex++; playIntroStep(); }, step.duration || 2500);
-      return;
-    }
+    $('intro-title').classList.remove('hidden');
+    startIntroSnow();
+  }
+  function startIntro() {
+    if (introActive) return;
+    introActive = true;
+    hideLoadingScreen();
+    $('intro-screen').classList.remove('hidden');
+    $('intro-title').classList.add('hidden');
+    introTheme.currentTime = 0;
+    introTheme.play().catch(() => {});
+    const video = $('intro-video');
+    video.src = INTRO_VIDEO_SRC;
+    video.currentTime = 0;
     video.classList.remove('hidden');
-    video.src = step.src;
     let advanced = false;
     const next = () => {
       if (advanced || !introActive) return;
       advanced = true;
-      video.onended = null;
-      video.onerror = null;
-      introIndex++;
-      playIntroStep();
+      showIntroTitle();
     };
     video.onended = next;
     video.onerror = next;
@@ -5572,14 +5946,16 @@
   }
   function finishIntro() {
     introActive = false;
-    clearTimeout(introTimer);
     const video = $('intro-video');
     video.pause();
     video.onended = null;
     video.onerror = null;
     video.classList.add('hidden');
-    $('intro-text').classList.add('hidden');
+    $('intro-title').classList.add('hidden');
+    stopIntroSnow();
     $('intro-screen').classList.add('hidden');
+    introTheme.pause();
+    introTheme.currentTime = 0;
     playTheme();
     enterMenu();
   }
@@ -5598,6 +5974,7 @@
       Array.from({ length: COLLECTIBLE_FRAMES }, (_, i) => ({ url: `sprites/collectibles/${t}-${i + 1}.png`, type: 'image' }))),
     ...UPGRADE_BOXES.map(b => ({ url: b.icon, type: 'image' })),
     { url: 'christmas-man-suit.png', type: 'image' },
+    { url: 'favicon.png', type: 'image' },
     { url: 'fonts/molle.woff2', type: 'font' },
     { url: 'dialogue.json', type: 'json' },
     { url: 'music/this-generous-man/jolly.mp3', type: 'audio' },
@@ -5605,6 +5982,9 @@
     { url: 'sfx/wind-1.mp3', type: 'audio', track: windTrack },
     { url: 'sfx/walking-loop-snow.mp3', type: 'audio', track: walkTrackSnow },
     { url: 'sfx/walking-loop-wood.mp3', type: 'audio', track: walkTrackWood },
+    ...jumpTracks.map(t => ({ url: t.src.replace(/^\.\//, ''), type: 'audio', track: t })),
+    ...impactTracks.map(t => ({ url: t.src.replace(/^\.\//, ''), type: 'audio', track: t })),
+    { url: 'music/man-of-mirth/intro.mp3', type: 'audio' },
     { url: 'music/man-of-mirth/launcher-loop.wav', type: 'audio', track: launchTrack },
     { url: 'music/man-of-mirth/main.mp3', type: 'audio', track: flightTrack },
     { url: 'music/the-long-walk-home/main.mp3', type: 'audio', track: longWalkTrack },
