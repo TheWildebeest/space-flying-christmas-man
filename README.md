@@ -62,8 +62,10 @@ Night sky, heavy rain, storm clouds and lightning. Intensity rises with altitude
 - Intro theme while the menu and tutorial screens are up (starts when Continue is clicked, which satisfies browser autoplay rules); it fades out when the game starts.
 - Launch theme loops through Web Audio while the power meter is active; it stops on launch.
 - Flight theme starts at 57.975 s on launch, loops from the beginning, and stops at the top of the arc.
-- Walking loops: `sfx/walking-loop-snow.mp3` outside the shop (including the tutorial) and `sfx/walking-loop-wood.mp3` inside the shop; they play only while Jonathan is walking and never carry between the snow and shop scenes.
-- Gameplay ambience (`music/gameplay-ambience.mp3`) loops in the hub, on the launcher before mounting, and in the sleigh area; it pauses on the launchpad, in the shop, and during flight, restarting from the beginning when gameplay resumes.
+- Walking loops: `sfx/walking-loop-snow.mp3` outside the shop (including the tutorial) and `sfx/walking-loop-wood.mp3` inside the shop; they play only while Jonathan is walking, pause during jumps, and never carry between the snow and shop scenes.
+- Jumping plays one of `sfx/jump-1.mp3` … `sfx/jump-5.mp3`.
+- Landing after a flight plays one of `sfx/impact-1.mp3` … `sfx/impact-5.mp3`, chosen by impact speed.
+- Gameplay ambience (`music/gameplay-ambience.mp3`) plays occasionally: after 30 seconds in an outdoor scene it plays once through; once started it continues across the hub, launcher (unmounted) and sleigh, only stopping when entering the shop or loading into the launcher. After it finishes, the 30-second wait resets.
 - Scene music fades out over the 380 ms transition and fades in on the new scene, matching the screen fade.
 
 ## Code structure
@@ -87,7 +89,7 @@ One IIFE in `index.html`:
 
 ## Assets
 
-- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump-3.png`, `jc-idle.png`, `jc-fly-5.png`); `jc-main.webp` for the menu and celebration art
+- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-fly.png`, `jc-fall.png`); `jc-main.webp` for the menu and celebration art
 - `music/` — intro, launch and flight themes
 - `fonts/molle.woff2` — display font for the game title
 - `dialogue.json` — shop-owner dialogue (`welcome` on the first visit, `ambient` picked at random afterwards)
@@ -103,22 +105,23 @@ One IIFE in `index.html`:
 
 | Title | Description | Done |
 |---|---|---|
-| Dialogue-based upgrades system | talk to shopkeeper prompt shows when you have things he wants, and he offers you an item (worm, grass, clover, mouse etc) in return | ❌ |
-| Environment suit required for atmosphere milestones | Lightning suit and space suit for upper levels | ❌ |
-| Intro video / animation / text | Add assets and text, fix font | ❌ |
-| Publish | Make downloadable electron app | ❌ |
+| Post-win easter eggs | Weather can change between flights, Jonathan can get electrocuted or be too heavy to fly | ❌ |
+| Intro video / animation / text | Add assets and text, fix font | ✅ |
+| Dialogue-based upgrades system | talk to shopkeeper prompt shows when you have things he wants, and he offers you an item (worm, grass, clover, mouse etc) in return | ✅ |
 | Collectibles | Jonathan should collect items during flight to use for purchasing upgrades | ✅ |
 | Save game automatically | Store game state locally and resume when the game is opened and Play is clicked next time. Add a menu option to start a new game. | ✅ |
+| Environment suit required for atmosphere milestones | Lightning suit and space suit for upper levels | 🙅🏼 |
 
 ## Features | Minor
 
 | Title | Description | Done |
 |---|---|---|
 | More steam! | More steam, and even MORE steam when the machine is working | ❌ |
-| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | 🚀 |
-| Enter to play | Play button after tutorial should say Play ⏎ | 🚀 |
+| Publish | Make downloadable electron app | ❌ |
+| Launcher retains state between runs | Wherever the launcher ends up after it grinds to a halt, it should start from that position when it boots up next time. | ✅ |
+| Enter to play | Play button after tutorial should say Play ⏎ | ✅ |
 | Enter to interact | In tutorial, instead of Enter to chat, Enter to interact. E.g. turn street lights off, basic dialogue etc | ✅ |
-| Fall sprite | Fall sprite for descent | ❌ |
+| Fall sprite | Fall sprite for descent | ✅ |
 | Piston mechanism visible | Remove solid black fill, draw piston mechanism -> Jonathan Christmas -> black layer with opacity -> piston chamber/frame. | ✅ |
 | Press [Enter] key to continue on loading screen | Text should say [Continue ⏎ ] | ✅ |
 | Gameplay hub ambient sfx | Wind blowing in the background should play on loop (`sfx/wind-1.mp3`)  | ✅ |
@@ -129,10 +132,10 @@ One IIFE in `index.html`:
 
 | Title | Description | Fixed |
 |---|---|---|
-| Remove flight particles | Remove jetpack burn particle effect | ❌ |
-| Consistent casing for buttons | Uppercase (flight debrief done button) | ❌ |
-| Fix rocket sprite | Fins are wrong way round, quality too small | ❌ |
 | Fix airliner sprite | Low quality | ❌ |
+| Fix rocket sprite | Fins are wrong way round, quality too small | ❌ |
+| Remove flight particles | Remove jetpack burn particle effect | ✅ |
+| Consistent casing for buttons | Uppercase (flight debrief done button) | ✅ |
 | Upgrades shelves too low | Move the shelves up so the Jonathan does not cover them when he walks past | ✅ |
 | Pause screen not pausing music | From the main gameplay hub, pausing the game with ESC does not pause the music | ✅ |
 | Jonathan always stops after entering gameplay hub | When Jonathan first enters the gampeplay hub, he automatically walks to the right and stops in the center. If the player is holding the right arrow key during this walk in, he should just continue walking once he has reached the middle. But instead he stops, and the player has to release and re-press the arrow key | ✅ |
@@ -219,7 +222,7 @@ One IIFE in `index.html`:
   - shop: touching the door shows the exit prompt
   - shop: Enter at the door exits
   - shop: exit places him right of the door
-  - shop: 4x4 shelf grid renders 16 boxes
+  - shop: top shelf shows one pile per paper type, second shelf shows bird cage/pear/birdfeed/nest placeholders, and the counter shows the current target upgrade
   - shop: box colours match their asset groups
   - shop: clicking a box opens its modal with the right title
   - shop: clicking the backdrop closes the modal
