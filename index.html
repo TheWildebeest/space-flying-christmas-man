@@ -25,6 +25,9 @@
   #fuel-value { font-weight:800; }
   #boost-display { min-width:19ch; text-align:right; }
   #boost-value { display:inline-block; min-width:3ch; text-align:right; font-weight:800; }
+  #pudding-display { min-width:19ch; text-align:right; color:#ffb347; }
+  #pudding-display.hidden { display:none; }
+  #pudding-value { display:inline-block; min-width:3ch; text-align:right; font-weight:800; }
   #tutorial-screen { position:absolute; inset:0; z-index:3; display:flex; align-items:flex-end; justify-content:flex-end;
     padding:0 26px 26px; background:#101a35; }
   #tutorial-screen.hidden, #pause-screen.hidden { display:none; }
@@ -257,7 +260,7 @@
   #ending-screen.hidden { display:none; }
   #ending-video { width:100%; height:100%; object-fit:contain; background:#000; }
   #ending-video.hidden { display:none; }
-  #credits-screen { position:absolute; inset:0; background:#000; overflow:hidden;
+  #credits-screen { position:absolute; inset:0; z-index:4; background:#000; overflow:hidden;
     color:#e8f0ff; font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
   #credits-screen.hidden { display:none; }
   .credits-roll { position:absolute; left:0; right:0; top:100%;
@@ -273,10 +276,28 @@
   .credit-line { font-size:13px; letter-spacing:.08em; line-height:1.6; color:#c9d8f0; text-transform:uppercase; }
   .credit-role { color:#6fe0a3; font-weight:800; }
   .credits-end { margin-top:20px; color:#ffd166; font-weight:800; letter-spacing:.2em; }
-  #credits-return { position:absolute; left:50%; bottom:26px; transform:translateX(-50%);
-    min-width:240px; z-index:2; background:#ffd166; color:#253047;
-    font:800 18px system-ui, sans-serif; padding:14px 28px; }
-  #credits-return.hidden { display:none; }
+  #ending-stars { position:absolute; inset:0; width:100%; height:100%; z-index:1; pointer-events:none;
+    background:transparent; }
+  #ending-stars.hidden { display:none; }
+  #ending-title { position:absolute; inset:0; z-index:2; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:10px; padding:0 48px; text-align:center; pointer-events:none;
+    animation:intro-text-in .8s ease-out both; }
+  #ending-title.hidden { display:none; }
+  #ending-title-main { font-family:'Molle', Georgia, serif; font-style:italic; font-weight:400;
+    font-size:clamp(36px, 7vw, 80px); line-height:1.05; color:#f1efea;
+    text-shadow:.035em 0 0 #a8171f, -.035em 0 0 #a8171f, 0 .035em 0 #a8171f, 0 -.035em 0 #a8171f,
+      .025em .025em 0 #a8171f, -.025em .025em 0 #a8171f, .025em -.025em 0 #a8171f, -.025em -.025em 0 #a8171f; }
+  #ending-title-sub { font-family:'Molle', Georgia, serif; font-style:italic;
+    font-size:clamp(20px, 3.4vw, 42px); line-height:1.2; color:#d62828;
+    text-shadow:.05em 0 0 #fff, -.05em 0 0 #fff, 0 .05em 0 #fff, 0 -.05em 0 #fff,
+      .035em .035em 0 #fff, -.035em .035em 0 #fff, .035em -.035em 0 #fff, -.035em -.035em 0 #fff;
+    opacity:0; transition:opacity .75s ease; }
+  #ending-title-sub.show { opacity:1; }
+  #ending-credits, #credits-return { position:absolute; left:50%; bottom:26px; transform:translateX(-50%);
+    z-index:3; background:rgba(23,52,92,.9); color:#e8f0ff; border:1px solid #52668e;
+    font:800 13px system-ui, sans-serif; letter-spacing:.04em; padding:12px 20px; }
+  #ending-credits:hover, #credits-return:hover { background:#17345c; color:#fff; }
+  #ending-credits.hidden, #credits-return.hidden { display:none; }
   #game-fade { position:absolute; inset:0; background:#000; opacity:0; pointer-events:none;
     transition:opacity 380ms ease; z-index:7; }
   button { border:0; border-radius:11px; padding:12px 16px; font:800 16px system-ui; cursor:pointer; touch-action:none; user-select:none; }
@@ -310,6 +331,7 @@
       <span id="speed">SPEED 0 km/h</span>
       <span id="fuel">STAMINA <span id="fuel-value">100</span>%</span>
       <span id="boost-display">LAUNCH BOOST <span id="boost-value">0</span>%</span>
+      <span id="pudding-display" class="hidden">PUDDING BOOST <span id="pudding-value">0</span>%</span>
     </div>
     <div id="tutorial-screen">
       <img id="tutorial-image" src="tutorial-screen.png" alt="Space Flying Christmas Man title screen">
@@ -447,6 +469,12 @@
     </div>
     <div id="ending-screen" class="hidden">
       <video id="ending-video" playsinline preload="auto"></video>
+      <canvas id="ending-stars" class="hidden" width="720" height="440"></canvas>
+      <div id="ending-title" class="hidden">
+        <div id="ending-title-main">Jonathan Christmas</div>
+        <div id="ending-title-sub">will return</div>
+      </div>
+      <button id="ending-credits" class="hidden">CREDITS ⏎</button>
       <div id="credits-screen" class="hidden">
         <div class="credits-roll" id="credits-roll">
           <h2>Jonathan Christmas</h2>
@@ -458,7 +486,7 @@
           <div class="credit-line"><span class="credit-role">Thanks for flying</span><br>Merry Christmas!</div>
           <div class="credits-end">THE END</div>
         </div>
-        <button id="credits-return" class="hidden">RETURN TO MENU</button>
+        <button id="credits-return" class="hidden">RETURN TO MENU ⏎</button>
       </div>
     </div>
     <div id="game-fade"></div>
@@ -492,6 +520,8 @@
   const METRES_PER_PX = SANTA_HEIGHT_M / SANTA_HEIGHT_PX;
   const PLAYER_DRAW_HEIGHT = 86;
   const JUMP_PEAK_HEIGHT = 11 * 11 / (2 * 0.7); // px, matches hubJump's v0=11 and gravity 0.7
+  const CROUCH_HOLD_FRAME = 7; // 0-based frame 8: held while down stays pressed
+  const CROUCH_END_FRAME = 11; // 0-based frame 12: last release frame before idle
   // Pixels per frame to km/h (60 frames/s, 3.6 m/s -> km/h).
   const SPEED_KMH_PER_PX_PER_FRAME = 60 * METRES_PER_PX * 3.6;
   let santa, active = false, gameStarted = false, paused = false, aiming = true, burning = false, left = false, right = false, down = false, flightApexed = false, burnUp = false, burnUpTimer = 0, tilt = 0, vx = 0;
@@ -613,6 +643,7 @@
   const POWER_SWEEP_SECONDS = 0.8; // time for one 0 -> 100 sweep
   let powerLevel = 0;
   let flightBoost = 0;
+  let puddingBoost = 0;
   let maxBoostUntil = 0;
   let furnaceBoostUntil = 0, furnaceBoostPopupPct = 0;
   const MAX_BOOST_POPUP_SECONDS = 2; // how long "MAX BOOST!" dances
@@ -620,11 +651,15 @@
   const GIANT_SATELLITE_ALTITUDE_M = 1000000;
   const GIANT_SATELLITE_SECONDS = 10;
   const GIANT_SATELLITE_SIZE = 280;
-  const ENDING_VIDEOS = ['video/jc-saves-iss.mp4', 'video/jc-leaving-iss.mp4'];
+  const ENDING_VIDEO_SRC = 'video/jc-ending.mp4';
+  const EPILOGUE_START_SECONDS = 7.167; // first pass starts here; the loop returns to 0
   let endingSatellite = null, endingSequence = false;
+  let endingCreditsReady = false, creditsOpen = false, creditsAnim = null;
+  let endingTitleTimer = 0, endingBackdropRAF = 0;
   const BOOST_DRAIN_PER_SECOND = 25; // boost % drained per second
   const BOOST_THRUST = 0.06; // extra upward acceleration per frame while boost is active
-  const PUDDING_BOOST = 25; // temporary boost % added by a pudding
+  const PUDDING_BOOST_MAX = 100; // a pudding fills the separate pudding-boost gauge
+  const PUDDING_BOOST_THRUST = BOOST_THRUST * 2; // twice as powerful as the old pudding boost
   let flightSeconds = 0, nextBirdTire = 10, activeBirds = 0;
   let nextBirdDeath = 0, birdDeathStarted = false;
   const BIRD_FLY_SECONDS = 10; // birds fly this long before any start tiring
@@ -808,7 +843,8 @@
   function reset(startY = GROUND-32, startX = W/2) {
     satelliteStaminaBonus = 0;
     santa = {x:startX, y:startY, vy:0, vx:0, fuel: staminaMax()};
-    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; crocParticles=[]; crocEmitAcc=0; flightAnimClock=0; landingImpact=null; landingSnow=[]; tilt=0; flightApexed=false; burnUp=false; burnUpTimer=0;
+    cameraY=0; cameraX=0; maxAltitude=0; particles=[]; crocParticles=[]; crocEmitAcc=0; flightAnimClock=0; landingImpact=null; landingSnow=[]; puddingBoost=0; tilt=0; flightApexed=false; burnUp=false; burnUpTimer=0;
+    stopFallScream(); stopFallBurnScream();
     updateHud();
   }
   function powerColor(p) {
@@ -845,6 +881,15 @@
     const pct = Math.max(0, Math.min(100, Math.round(flying ? flightBoost : powerLevel)));
     $('boost-value').textContent = String(pct);
     $('boost-value').style.color = powerColor(pct / 100);
+    const puddingEl = $('pudding-display');
+    if (flying && puddingBoost > 0) {
+      const puddingPct = Math.max(0, Math.min(100, Math.round(puddingBoost)));
+      puddingEl.classList.remove('hidden');
+      $('pudding-value').textContent = String(puddingPct);
+      $('pudding-value').style.color = powerColor(puddingPct / 100);
+    } else {
+      puddingEl.classList.add('hidden');
+    }
   }
   function drawCloud(x,y,scale,color) {
     ctx.save(); ctx.translate(x,y); ctx.scale(scale,scale); ctx.fillStyle=color;
@@ -855,6 +900,8 @@
   flightSprite.src = 'sprites/jc-fly.png';
   const fallSprite = new Image();
   fallSprite.src = 'sprites/jc-fall.png';
+  const fallCrouchSprite = new Image();
+  fallCrouchSprite.src = 'sprites/jc-fall-crouch.png';
   const FLY_SHEET = { cols: 4, rows: 4, frames: 16, ms: 60 };
   const FLY_CELL_HEIGHT = 83; // preserves the old flight sprite's visible height (~74px)
   function flightSheetFrame() {
@@ -891,12 +938,19 @@
     // upwards behind a descent.
     ctx.restore();
   }
-  // Bobble centre in each 512x512 cell of sprites/jc-fall.png (4x4 sheet).
+  // Bobble centres in each 512x512 cell of sprites/jc-fall.png.
   const FALL_BOBBLE_POINTS = [
     { x: 187.6, y: 45.7 }, { x: 184.6, y: 44.3 }, { x: 176.9, y: 44.3 }, { x: 171.3, y: 47.4 },
     { x: 172.9, y: 50.9 }, { x: 176.9, y: 54.1 }, { x: 177.6, y: 54.4 }, { x: 179.4, y: 51.5 },
     { x: 187.6, y: 45.7 }, { x: 195.8, y: 40.7 }, { x: 198.2, y: 37.7 }, { x: 198.9, y: 38.3 },
     { x: 202.5, y: 41.5 }, { x: 203.4, y: 45.6 }, { x: 197.7, y: 47.6 }, { x: 190.5, y: 47.7 }
+  ];
+  // Bobble centres in each 640x640 cell of sprites/jc-fall-crouch.png.
+  const FALL_CROUCH_BOBBLE_POINTS = [
+    { x: 232.5, y: 47.5 }, { x: 221.6, y: 56.1 }, { x: 207.7, y: 61.1 }, { x: 193.9, y: 64.2 },
+    { x: 197.8, y: 60.4 }, { x: 202.9, y: 55.1 }, { x: 207.7, y: 51.1 }, { x: 212.6, y: 48.6 },
+    { x: 232.5, y: 47.5 }, { x: 248.8, y: 48.2 }, { x: 258.3, y: 46.1 }, { x: 259.6, y: 43.4 },
+    { x: 268.9, y: 39.0 }, { x: 268.5, y: 36.4 }, { x: 258.3, y: 36.1 }, { x: 239.8, y: 39.9 }
   ];
   // White vapour: soft puffs and short motion blurs peeling off his white shoes
   // in flight, or off the bobble on his hat while falling.
@@ -908,9 +962,11 @@
     });
     if (flightApexed) {
       const f = flightSheetFrame();
-      const bob = FALL_BOBBLE_POINTS[f];
-      const fw = fallSprite.naturalWidth / FLY_SHEET.cols || 512;
-      const fh = fallSprite.naturalHeight / FLY_SHEET.rows || 512;
+      const useCrouch = down && fallCrouchSprite.complete && fallCrouchSprite.naturalWidth;
+      const sheet = useCrouch ? fallCrouchSprite : fallSprite;
+      const bob = (useCrouch ? FALL_CROUCH_BOBBLE_POINTS : FALL_BOBBLE_POINTS)[f];
+      const fw = sheet.naturalWidth / FLY_SHEET.cols || 512;
+      const fh = sheet.naturalHeight / FLY_SHEET.rows || 512;
       const h = FLY_CELL_HEIGHT, w = h * fw / fh;
       return [toScreen(-w / 2 + bob.x * w / fw, 30 - h + bob.y * h / fh)];
     }
@@ -929,13 +985,17 @@
     if (!active || endingSequence) return;
     const speed = Math.hypot(santa.vx, santa.vy);
     const boosting = burning && santa.fuel > 0;
-    crocEmitAcc += dt * (0.35 + Math.min(0.85, speed * 0.06)) * (boosting ? 2.6 : 1);
+    const diving = flightApexed && down;
+    const intensity = 1 + (boosting ? 4.5 : 0) + (diving ? 4 : 0);
+    crocEmitAcc += dt * (0.35 + Math.min(0.85, speed * 0.06)) * intensity;
+    const redChance = boosting && diving ? 0.4 : (boosting || diving ? 0.3 : 0);
     const points = santaParticlePoints();
     while (crocEmitAcc >= 1) {
       crocEmitAcc -= 1;
       const foot = points[Math.floor(Math.random() * points.length)];
       const r = 2.0 + Math.random() * 2.2;
       const life = 16 + Math.random() * 12;
+      const red = Math.random() < redChance;
       crocParticles.push({
         x: foot.x + (Math.random() - 0.5) * 5,
         y: foot.y + (Math.random() - 0.5) * 2.5,
@@ -944,8 +1004,9 @@
         drag: 0.93 + Math.random() * 0.04,
         r, grow: 0.8 + Math.random() * 0.8,
         life, maxLife: life,
-        alpha: 0.26 + Math.random() * 0.16,
-        color: Math.random() < 0.5 ? '#eaf4ff' : '#ffffff'
+        alpha: (red ? 0.32 : 0.26) + Math.random() * 0.16,
+        color: red ? '#ff4d4d' : (Math.random() < 0.5 ? '#eaf4ff' : '#ffffff'),
+        core: red ? '#ffd6d6' : '#ffffff'
       });
     }
   }
@@ -970,7 +1031,7 @@
       ctx.fillStyle = p.color;
       ctx.globalAlpha = a * 0.55;
       ctx.beginPath(); ctx.arc(p.x, p.y, r * 1.65, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = p.core || '#ffffff';
       ctx.globalAlpha = a;
       ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.75, 0, Math.PI * 2); ctx.fill();
     }
@@ -982,6 +1043,8 @@
     return landingImpact.depth * (1 - Math.pow(1 - u, 3));
   }
   function startLandingImpact(speed) {
+    stopFallScream();
+    stopFallBurnScream();
     const sp = Math.max(0, speed);
     const depth = Math.min(LANDING_MAX_DEPTH, 6 + sp * 0.5);
     const count = Math.min(64, Math.round(14 + sp * 0.55));
@@ -1047,7 +1110,8 @@
     drawSnowCap(santa.x, GROUND + 2, 27, 4 + punch * 2);
   }
   function drawSanta(x,y) {
-    const sprite = flightApexed ? fallSprite : flightSprite;
+    // Flight uses the fall-crouch sheet as a normal looping animation while down is held.
+    const sprite = down ? fallCrouchSprite : (flightApexed ? fallSprite : flightSprite);
     if(!sprite.complete || !sprite.naturalWidth) return;
     ctx.save(); ctx.translate(x,y); ctx.rotate(tilt);
     // Play the 4x4 flight/fall sheet, with his feet near the anchor.
@@ -1462,8 +1526,8 @@
         if (it.type === 'pudding') {
           flightStats.puddings++;
           totalStats.puddings++;
-          // Temporary thrust boost.
-          flightBoost += PUDDING_BOOST;
+          // Separate pudding boost: refills to 100% even if already active.
+          puddingBoost = PUDDING_BOOST_MAX;
         } else if (it.type === AIRLINER_TYPE) {
           storedAirliners.push({ type: AIRLINER_TYPE });
           addAirliner();
@@ -2311,25 +2375,119 @@
     $('game-fade').style.opacity = 1;
     setTimeout(playEndingVideo, 420);
   }
-  function playEndingVideo(index = 0) {
-    const src = ENDING_VIDEOS[index];
-    if (!src) { showCredits(); return; }
+  function stopEndingBackdrop() {
+    if (endingBackdropRAF) cancelAnimationFrame(endingBackdropRAF);
+    endingBackdropRAF = 0;
+    const canvas = $('ending-stars');
+    canvas.classList.add('hidden');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+  }
+  function startEndingBackdrop() {
+    const canvas = $('ending-stars');
+    const sctx = canvas.getContext('2d');
+    const cw = canvas.width, ch = canvas.height;
+    canvas.classList.remove('hidden');
+    const stars = Array.from({ length: 120 }, () => ({
+      x: Math.random() * cw, y: Math.random() * ch,
+      r: 0.5 + Math.random() * 1.6,
+      alpha: 0.35 + Math.random() * 0.6,
+      phase: Math.random() * Math.PI * 2,
+      speed: 0.8 + Math.random() * 1.6
+    }));
+    const dust = Array.from({ length: 34 }, () => ({
+      x: Math.random() * cw, y: Math.random() * ch,
+      r: 0.7 + Math.random() * 1.5,
+      depth: 0.5 + Math.random() * 0.9,
+      alpha: 0.22 + Math.random() * 0.5,
+      phase: Math.random() * Math.PI * 2
+    }));
+    let last = performance.now();
+    const tick = now => {
+      const dt = Math.min((now - last) / 16.667 || 1, 2);
+      last = now;
+      const time = now / 1000;
+      sctx.clearRect(0, 0, cw, ch);
+      // Stars
+      sctx.fillStyle = '#ffffff';
+      for (const st of stars) {
+        const twinkle = 0.55 + 0.45 * Math.sin(time * st.speed + st.phase);
+        sctx.globalAlpha = st.alpha * Math.max(0, twinkle);
+        sctx.beginPath(); sctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); sctx.fill();
+      }
+      // Space dust flying past
+      for (const d of dust) {
+        const vx = -(0.25 + d.depth * 0.45);
+        const vy = 0.35 + d.depth * 0.9;
+        d.x += vx * dt;
+        d.y += vy * dt;
+        const margin = 20;
+        if (d.y > ch + margin) { d.y = -margin; d.x = Math.random() * cw; }
+        if (d.x < -margin) { d.x = cw + margin; d.y = Math.random() * ch; }
+        const a = d.alpha * (0.65 + 0.35 * Math.sin(time * (1.2 + d.depth) + d.phase));
+        sctx.strokeStyle = `rgba(214, 232, 255, ${a * 0.6})`;
+        sctx.lineWidth = Math.max(0.7, d.r * 0.8);
+        sctx.beginPath();
+        sctx.moveTo(d.x - vx * 1.8, d.y - vy * 1.8);
+        sctx.lineTo(d.x, d.y);
+        sctx.stroke();
+        sctx.fillStyle = `rgba(236, 246, 255, ${a})`;
+        sctx.beginPath(); sctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); sctx.fill();
+      }
+      sctx.globalAlpha = 1;
+      endingBackdropRAF = requestAnimationFrame(tick);
+    };
+    endingBackdropRAF = requestAnimationFrame(tick);
+  }
+  function showEndingTitleCard() {
+    $('ending-title-sub').classList.remove('show');
+    $('ending-title').classList.remove('hidden');
+    startEndingBackdrop();
+    clearTimeout(endingTitleTimer);
+    endingTitleTimer = setTimeout(() => {
+      if (endingCreditsReady) $('ending-title-sub').classList.add('show');
+    }, 2000);
+  }
+  function startEpilogue() {
+    const begin = () => {
+      epilogueTheme.currentTime = EPILOGUE_START_SECONDS;
+      epilogueTheme.play().catch(() => {});
+    };
+    if (epilogueTheme.readyState >= 1) begin();
+    else {
+      epilogueTheme.addEventListener('loadedmetadata', begin, { once: true });
+      epilogueTheme.load();
+    }
+  }
+  function playEndingVideo() {
     const screen = $('ending-screen');
     const video = $('ending-video');
     const credits = $('credits-screen');
+    endingCreditsReady = false;
+    creditsOpen = false;
     screen.classList.remove('hidden');
     credits.classList.add('hidden');
+    $('ending-credits').classList.add('hidden');
+    $('credits-return').classList.add('hidden');
+    $('ending-title').classList.add('hidden');
+    $('ending-title-sub').classList.remove('show');
+    clearTimeout(endingTitleTimer);
+    stopEndingBackdrop();
     video.classList.remove('hidden');
     video.muted = false;
-    video.src = src;
+    video.src = ENDING_VIDEO_SRC;
+    video.currentTime = 0;
+    startEpilogue();
     let done = false;
     const onDone = () => {
       if (done) return;
       done = true;
       video.onended = null;
       video.onerror = null;
-      if (index + 1 < ENDING_VIDEOS.length) playEndingVideo(index + 1);
-      else showCredits();
+      video.pause();
+      video.classList.add('hidden');
+      endingCreditsReady = true;
+      $('ending-credits').classList.remove('hidden');
+      showEndingTitleCard();
     };
     video.onended = onDone;
     video.onerror = onDone;
@@ -2345,35 +2503,46 @@
     const video = $('ending-video');
     video.pause();
     video.classList.add('hidden');
+    endingCreditsReady = false;
+    creditsOpen = true;
+    clearTimeout(endingTitleTimer);
+    stopEndingBackdrop();
+    $('ending-title').classList.add('hidden');
+    $('ending-title-sub').classList.remove('show');
+    $('ending-credits').classList.add('hidden');
     $('credits-screen').classList.remove('hidden');
-    creditsTheme.currentTime = 0;
-    creditsTheme.play().catch(() => {});
     const roll = $('credits-roll');
     const screen = $('credits-screen');
     const returnBtn = $('credits-return');
-    returnBtn.classList.add('hidden');
-    const showReturn = () => returnBtn.classList.remove('hidden');
+    returnBtn.classList.remove('hidden'); // visible while the credits roll
+    if (creditsAnim) { creditsAnim.cancel(); creditsAnim = null; }
+    roll.style.transition = '';
     roll.style.transform = 'translateY(0)';
     const distance = roll.scrollHeight + screen.clientHeight;
     if (roll.animate) {
-      const anim = roll.animate(
+      creditsAnim = roll.animate(
         [{ transform: 'translateY(0)' }, { transform: `translateY(-${distance}px)` }],
         { duration: 22000, easing: 'linear', fill: 'forwards' }
       );
-      anim.onfinish = showReturn;
-      setTimeout(showReturn, 22300);
     } else {
       roll.style.transition = 'transform 22s linear';
       requestAnimationFrame(() => { roll.style.transform = `translateY(-${distance}px)`; });
-      setTimeout(showReturn, 22300);
     }
   }
   function returnToMenu() {
     if (tutorialAnim) tutorialAnim.stop();
+    endingCreditsReady = false;
+    creditsOpen = false;
+    if (creditsAnim) { creditsAnim.cancel(); creditsAnim = null; }
     $('ending-screen').classList.add('hidden');
     const video = $('ending-video');
     video.pause();
     video.classList.add('hidden');
+    clearTimeout(endingTitleTimer);
+    stopEndingBackdrop();
+    $('ending-title').classList.add('hidden');
+    $('ending-title-sub').classList.remove('show');
+    $('ending-credits').classList.add('hidden');
     $('credits-screen').classList.add('hidden');
     $('credits-return').classList.add('hidden');
     $('debrief-modal').classList.add('hidden');
@@ -2392,8 +2561,8 @@
     $('game-title').classList.add('show');
     $('game-subtitle').classList.add('show');
     stopFlightTheme(); stopLaunchTheme(); stopWind(); stopHubAmbience();
-    creditsTheme.pause();
-    creditsTheme.currentTime = 0;
+    epilogueTheme.pause();
+    epilogueTheme.currentTime = 0;
     shopTheme.pause();
     themeAllowed = true;
     menuTheme.volume = MENU_THEME_VOLUME;
@@ -2403,6 +2572,7 @@
     updateHud();
     $('menu-play').focus();
   }
+  $('ending-credits').addEventListener('click', showCredits);
   $('credits-return').addEventListener('click', returnToMenu);
 
   function drawFlight() {
@@ -2530,18 +2700,70 @@
     walk: { img:new Image(), cols:4, rows:4, frames:16, ms:75 },
     idle: { img:new Image(), cols:4, rows:4, frames:16, ms:120 },
     jump: { img:new Image(), cols:4, rows:4, frames:16, ms:35 },
+    crouch: { img:new Image(), cols:4, rows:4, frames:16, ms:50 },
   };
   charSheets.walk.img.src = 'sprites/jc-walk.png';
   charSheets.idle.img.src = 'sprites/jc-idle.png';
   charSheets.jump.img.src = 'sprites/jc-jump.png';
+  charSheets.crouch.img.src = 'sprites/jc-crouch.png';
+  const playerCrouch = { phase: 'none', frame: 0, elapsed: 0 };
+  function updatePlayerCrouch(dt, blocked) {
+    const ms = charSheets.crouch.ms;
+    const dtMs = dt * 1000 / 60;
+    if (blocked) {
+      playerCrouch.phase = 'none';
+      playerCrouch.frame = 0;
+      playerCrouch.elapsed = 0;
+      return;
+    }
+    if (down) {
+      if (playerCrouch.phase === 'none' || playerCrouch.phase === 'up') {
+        playerCrouch.phase = 'down';
+        playerCrouch.frame = 0;
+        playerCrouch.elapsed = 0;
+      } else if (playerCrouch.phase === 'down') {
+        playerCrouch.elapsed += dtMs;
+        while (playerCrouch.elapsed >= ms && playerCrouch.frame < CROUCH_HOLD_FRAME) {
+          playerCrouch.elapsed -= ms;
+          playerCrouch.frame++;
+        }
+        if (playerCrouch.frame >= CROUCH_HOLD_FRAME) {
+          playerCrouch.frame = CROUCH_HOLD_FRAME;
+          playerCrouch.phase = 'hold';
+          playerCrouch.elapsed = 0;
+        }
+      }
+    } else if (playerCrouch.phase === 'down' || playerCrouch.phase === 'hold') {
+      playerCrouch.phase = 'up';
+      playerCrouch.frame = CROUCH_HOLD_FRAME;
+      playerCrouch.elapsed = 0;
+    } else if (playerCrouch.phase === 'up') {
+      playerCrouch.elapsed += dtMs;
+      while (playerCrouch.elapsed >= ms && playerCrouch.frame < CROUCH_END_FRAME) {
+        playerCrouch.elapsed -= ms;
+        playerCrouch.frame++;
+      }
+      if (playerCrouch.frame >= CROUCH_END_FRAME && playerCrouch.elapsed >= ms) {
+        playerCrouch.phase = 'none';
+        playerCrouch.frame = 0;
+        playerCrouch.elapsed = 0;
+      }
+    }
+  }
 
   function drawPlayer(size = PLAYER_DRAW_HEIGHT, x = player.x, facing = player.facing, jumpH = player.jumpH, walking = player.walking, airborne = player.airborne, feetY = GROUND - jumpH) {
-    const state = airborne ? 'jump' : walking ? 'walk' : 'idle';
+    const crouching = !airborne && !walking && playerCrouch.phase !== 'none';
+    const state = airborne ? 'jump' : walking ? 'walk' : crouching ? 'crouch' : 'idle';
     const sheet = charSheets[state];
     if (!sheet.img.complete || !sheet.img.naturalWidth) return;
     const fw = sheet.img.naturalWidth / sheet.cols, fh = sheet.img.naturalHeight / sheet.rows;
-    const animTime = airborne ? performance.now() - player.jumpStart : performance.now();
-    const f = Math.floor(animTime / (sheet.ms * SLOW_FACTOR)) % sheet.frames;
+    let f;
+    if (state === 'crouch') {
+      f = playerCrouch.frame;
+    } else {
+      const animTime = airborne ? performance.now() - player.jumpStart : performance.now();
+      f = Math.floor(animTime / (sheet.ms * SLOW_FACTOR)) % sheet.frames;
+    }
     const col = f % sheet.cols, row = Math.floor(f / sheet.cols);
     ctx.save();
     // Feet exactly on the given surface (ground by default).
@@ -3440,22 +3662,22 @@
     { name: 'Birds', iconBase: 1, upgrades: [
       {
         id: 'grass', name: 'Grass', price: 10, available: true,
-        desc: 'Geese love grazing.',
+        desc: 'A favourite fowl feast-food.',
         icon: 'upgrades/upgrade-grass-2.png'
       },
       {
         id: 'clover', name: 'Clover', price: 10, available: true,
-        desc: 'The fowl\'s favourite.',
+        desc: 'A tasty treat for turkeys.',
         icon: 'upgrades/upgrade-clover-2.png'
       },
       {
         id: 'worm', name: 'Worm', price: 10, available: true,
-        desc: 'Wrigglers for robins.',
+        desc: 'A wriggling repast for robins.',
         icon: 'upgrades/upgrade-worm-2.png'
       },
       {
         id: 'mouse', name: 'Mouse', price: 10, available: true,
-        desc: 'Breakfast for barn owls.',
+        desc: 'A brilliant breakfast for barn owls.',
         icon: 'upgrades/upgrade-mouse-2.png'
       },
       {
@@ -3502,6 +3724,7 @@
   function hasUpgrade(id) { return UPGRADE_BOXES.some(b => b.id === id && b.owned); }
   const upgradeImages = UPGRADE_BOXES.map(b => { const img = new Image(); img.src = b.icon; return img; });
   let shopRoom = 0, shopBoxRects = [], upgradeModalOpen = false, currentUpgradeItem = null;
+  let shopCounterTarget = null, shopCounterTargetRect = null;
   function openUpgradeModal(item) {
     if (!item) return;
     currentUpgradeItem = item;
@@ -3527,6 +3750,18 @@
       buy.disabled = cash < item.price;
       buy.textContent = cash >= item.price ? `BUY · $${item.price}` : `NEED $${item.price - cash} MORE`;
     }
+    $('upgrade-modal').classList.remove('hidden');
+  }
+  function openUpgradeInfo(item) {
+    if (!item) return;
+    currentUpgradeItem = item;
+    upgradeModalOpen = true;
+    $('upgrade-icon').src = item.icon;
+    $('upgrade-title').textContent = item.name;
+    $('upgrade-desc').textContent = item.desc;
+    $('upgrade-price-row').classList.add('hidden');
+    $('upgrade-owned').classList.add('hidden');
+    $('upgrade-buy').classList.add('hidden');
     $('upgrade-modal').classList.remove('hidden');
   }
   function closeUpgradeModal() {
@@ -3675,6 +3910,7 @@
     ctx.translate(cx, cy);
     ctx.scale(size / 48, size / 48);
     if (id === 'partridge') {
+      ctx.translate(0, 1);
       // Pear
       ctx.fillStyle = '#5d6d1d';
       ctx.beginPath(); ctx.ellipse(0, 7, 14, 16, 0, 0, Math.PI * 2); ctx.fill();
@@ -3689,6 +3925,7 @@
       ctx.fillStyle = '#2f7d4f';
       ctx.beginPath(); ctx.ellipse(8, -13, 7, 4, -0.4, 0, Math.PI * 2); ctx.fill();
     } else if (id === 'feed-birds') {
+      ctx.translate(0, 6);
       // Bird feed sack with grain
       ctx.fillStyle = '#4a2f1c';
       ctx.beginPath();
@@ -3708,6 +3945,7 @@
       }
       ctx.fillStyle = '#e03131'; ctx.fillRect(-8, 7, 16, 4);
     } else if (id === 'bird-brain') {
+      ctx.translate(0, 8);
       // Bird's nest with eggs
       ctx.strokeStyle = '#4a2f1c'; ctx.lineWidth = 5; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.arc(0, 2, 16, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
@@ -3726,6 +3964,15 @@
     }
     ctx.restore();
   }
+  // Visible content bounds inside the large 2048x2048 icon files, so tokens
+  // sit flush on a surface instead of floating on transparent padding.
+  const ICON_CONTENT_BOUNDS = {
+    'upgrades/upgrade-grass-2.png': { x: 258, y: 586, w: 1538, h: 976 },
+    'upgrades/upgrade-clover-2.png': { x: 238, y: 179, w: 1572, h: 1733 },
+    'upgrades/upgrade-worm-2.png': { x: 375, y: 999, w: 1364, h: 606 },
+    'upgrades/upgrade-mouse-2.png': { x: 149, y: 584, w: 1564, h: 1055 },
+    'upgrades/upgrade-cage.png': { x: 442, y: 204, w: 1164, h: 1638 }
+  };
   function drawUpgradeToken(item, cx, bottomY, size) {
     const cy = bottomY - size / 2;
     if (SPECIAL_UPGRADES.includes(item.id) && item.id !== 'birdcage') {
@@ -3734,8 +3981,19 @@
     }
     const idx = UPGRADE_BOXES.indexOf(item);
     const img = upgradeImages[idx];
-    if (img && img.complete && img.naturalWidth) ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size);
-    else { ctx.fillStyle = '#c9a227'; ctx.fillRect(cx - size / 2, cy - size / 2, size, size); }
+    if (!(img && img.complete && img.naturalWidth)) {
+      ctx.fillStyle = '#c9a227'; ctx.fillRect(cx - size / 2, bottomY - size, size, size);
+      return;
+    }
+    const b = ICON_CONTENT_BOUNDS[item.icon];
+    if (b) {
+      const aspect = b.w / b.h;
+      let destH = size, destW = destH * aspect;
+      if (destW > size) { destW = size; destH = destW / aspect; }
+      ctx.drawImage(img, b.x, b.y, b.w, b.h, cx - destW / 2, bottomY - destH, destW, destH);
+    } else {
+      ctx.drawImage(img, cx - size / 2, bottomY - size, size, size);
+    }
   }
   function drawShopShelves() {
     // Top shelf: received paper items, one pile per type. Second shelf: the
@@ -3949,11 +4207,28 @@
       drawShopShelves();
 
       // Counter and shop owner. The upgrade currently being aimed for sits
-      // on the counter top.
+      // flush on the counter top, glowing and clickable.
       ctx.fillStyle = '#3a2416'; ctx.fillRect(SHOP_COUNTER_LEFT + 8, GROUND-72, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT - 16, 72);
       ctx.fillStyle = '#5a3a20'; ctx.fillRect(SHOP_COUNTER_LEFT, GROUND-82, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT, 14);
       const target = currentShopTarget();
-      if (target) drawUpgradeToken(target, SHOP_COUNTER_LEFT + 40, GROUND - 82, 52);
+      shopCounterTarget = target || null;
+      if (target) {
+        const tx = SHOP_COUNTER_LEFT + 40, tb = GROUND - 82, ts = 52;
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
+        const glow = ctx.createRadialGradient(tx, tb - ts / 2, 4, tx, tb - ts / 2, 44);
+        glow.addColorStop(0, `rgba(255, 220, 130, ${0.35 + pulse * 0.25})`);
+        glow.addColorStop(1, 'rgba(255, 220, 130, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(tx, tb - ts / 2, 44, 0, Math.PI * 2); ctx.fill();
+        ctx.save();
+        ctx.shadowColor = `rgba(255, 209, 102, ${0.55 + pulse * 0.35})`;
+        ctx.shadowBlur = 12;
+        drawUpgradeToken(target, tx, tb, ts);
+        ctx.restore();
+        shopCounterTargetRect = { x: tx - ts / 2 - 4, y: tb - ts - 4, w: ts + 8, h: ts + 8 };
+      } else {
+        shopCounterTargetRect = null;
+      }
       drawShopOwner(SHOP_OWNER_X, GROUND-82);
       // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
       const sx = SHOP_OWNER_X, sy = GROUND - 250;
@@ -4305,6 +4580,7 @@
     // Walking onto the stairs raises him; walking away lowers him.
     const floorH = floorHeightAt(player.x);
     updateJumpPhysics(dt, floorH);
+    updatePlayerCrouch(dt, player.airborne || player.walking);
     // Climbing either staircase: hand over to the focus view at the 2nd stair.
     const gx = (player.x - HUB_OX) / HUB_K;
     const step = stairIndexAt(gx);
@@ -4399,6 +4675,7 @@
     }
     if (aiming) { player.jumpH = 0; player.jumpV = 0; player.airborne = false; }
     else updateJumpPhysics(dt, 0);
+    updatePlayerCrouch(dt, aiming || player.airborne || player.walking);
     updateFurnace(dt);
     for (let i = toasts.length - 1; i >= 0; i--) {
       const t = toasts[i];
@@ -4440,6 +4717,7 @@
     player.x = Math.max(30, Math.min(W-30, player.x));
     const floorH = floorHeightAt(player.x, SLEIGH_OX);
     updateJumpPhysics(dt, floorH);
+    updatePlayerCrouch(dt, player.airborne || player.walking);
     // Turning back toward the launcher hands over to the focus view.
     const gx = (player.x - SLEIGH_OX) / HUB_K;
     const step = stairIndexAt(gx);
@@ -4454,6 +4732,7 @@
     if (move) { player.facing = move; player.x += move * 2.6 * dt; }
     player.x = Math.max(34, Math.min(W-34, player.x));
     updateJumpPhysics(dt, 0);
+    updatePlayerCrouch(dt, player.airborne || player.walking);
     if (player.x > SHOP_EXIT_X) shopExitBlocked = false; // must step away from the door first
     // The back room has no doors: the screen edges are the transition.
     if (shopRoom === 0 && player.x >= W-35) {
@@ -4628,6 +4907,7 @@
       cameraX = wildLanding.playerWorldX - W/2; // keep Jonathan centred
     }
     updateJumpPhysics(dt, 0);
+    updatePlayerCrouch(dt, player.airborne || player.walking);
     updateWildTreeBirds(dt);
     for (let i = toasts.length - 1; i >= 0; i--) {
       const t = toasts[i];
@@ -4839,7 +5119,10 @@
     active=false; burning=false; left=false; right=false;
     flightApexed=false; tilt=0;
     stopFlightTheme();
+    stopFallScream();
+    stopFallBurnScream();
     flightBoost=0;
+    puddingBoost=0;
     maxBoostUntil=0;
     burnUp=false;
     burnUpTimer=0;
@@ -4895,11 +5178,17 @@
       santa.vy-= .21*dt;
       santa.fuel=Math.max(0,santa.fuel-.4*dt);
     }
-    // Active launch/pudding boost: extra upward thrust while it drains.
+    // Active launch boost: extra upward thrust while it drains.
     // Higher boosts take longer to drain.
     if (flightBoost > 0) {
       santa.vy -= BOOST_THRUST * dt;
       flightBoost = Math.max(0, flightBoost - BOOST_DRAIN_PER_SECOND * dt / 60);
+    }
+    // Separate pudding boost: twice the old thrust, drains 100% -> 0% at the
+    // same rate as launch boost; another pudding restores it to 100%.
+    if (puddingBoost > 0) {
+      santa.vy -= PUDDING_BOOST_THRUST * dt;
+      puddingBoost = Math.max(0, puddingBoost - BOOST_DRAIN_PER_SECOND * dt / 60);
     }
     updateBirdFatigue(dt);
     updateAirliners(dt);
@@ -4918,7 +5207,7 @@
     santa.vy+=.12*gravityFactor*dt;
     santa.y+=santa.vy*dt;
     // At the top of the arc Jonathan stays upright; just stop the flight theme.
-    if(!flightApexed && santa.vy>=0) { flightApexed=true; stopFlightTheme(); }
+    if(!flightApexed && santa.vy>=0) { flightApexed=true; stopFlightTheme(); playFallScream(); }
     maxAltitude=Math.max(maxAltitude,GROUND-32-santa.y);
     cameraY=Math.max(0,250-santa.y);
 
@@ -4932,6 +5221,8 @@
     if (!burnUp && flightApexed && santa.vy > 0 && currentSpeedKmh() >= BURN_UP_SPEED_KMH) {
       burnUp = true;
       burnUpTimer = BURN_UP_SECONDS;
+      stopFallScream();
+      playFallBurnScream();
       toast('BURNING UP!', '#ff6b2c');
     }
     if (burnUp) {
@@ -4988,6 +5279,7 @@
     endingSequence = false;
     $('ending-screen').classList.add('hidden');
     $('ending-video').classList.add('hidden');
+    $('ending-credits').classList.add('hidden');
     $('credits-screen').classList.add('hidden');
     resetBirdFatigue();
     equipAirliners();
@@ -5254,7 +5546,7 @@
     if (paused) el.classList.remove('hidden'); else el.classList.add('hidden');
   }
   function setBurn(v){burning=v&&active&&!paused;}
-  function setDown(v){down=v&&active&&!paused;}
+  function setDown(v){down=v&&canControl();}
   const canControl = () => !paused && (active || scene === 'hub' || scene === 'shop' || scene === 'launcher' || scene === 'intro' || scene === 'sleigh' || scene === 'wild');
   function setLeft(v){left=v&&canControl();}
   function setRight(v){right=v&&canControl();}
@@ -5267,10 +5559,32 @@
     if (shopRoom === 1) {
       const hit = suitRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
       if (hit) openUpgradeModal(hit.item);
+    } else if (shopCounterTarget && shopCounterTargetRect
+        && x >= shopCounterTargetRect.x && x <= shopCounterTargetRect.x + shopCounterTargetRect.w
+        && y >= shopCounterTargetRect.y && y <= shopCounterTargetRect.y + shopCounterTargetRect.h) {
+      openUpgradeInfo(shopCounterTarget);
     }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (scene !== 'shop' || dialogueOpen || upgradeModalOpen || sellModalOpen) { canvas.style.cursor = ''; return; }
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * canvas.width / r.width;
+    const y = (e.clientY - r.top) * canvas.height / r.height;
+    const hit = shopRoom === 1
+      ? suitRects.some(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h)
+      : !!shopCounterTargetRect && x >= shopCounterTargetRect.x && x <= shopCounterTargetRect.x + shopCounterTargetRect.w
+        && y >= shopCounterTargetRect.y && y <= shopCounterTargetRect.y + shopCounterTargetRect.h;
+    canvas.style.cursor = hit ? 'pointer' : '';
   });
   $('resume').addEventListener('click',()=>setPaused(false));
   window.addEventListener('keydown', (e) => {
+    if (endingSequence) {
+      if (e.code === 'Enter') {
+        if (creditsOpen) { e.preventDefault(); returnToMenu(); }
+        else if (endingCreditsReady) { e.preventDefault(); showCredits(); }
+      }
+      return;
+    }
     if (debriefOpen) {
       if (e.code === 'Enter') { e.preventDefault(); closeDebrief(); }
       return;
@@ -5337,17 +5651,17 @@
       setBurn(true);}
     if(e.code==='ArrowLeft'||e.code==='KeyA'){e.preventDefault();if(tutorial.isActive())tutorial.press('left');setLeft(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
     if(e.code==='ArrowRight'||e.code==='KeyD'){e.preventDefault();if(tutorial.isActive())tutorial.press('right');setRight(true);if(!e.repeat&&scene==='launcher'&&aiming&&!active)padLocked=false;}
-    if(e.code==='ArrowDown'){e.preventDefault();setDown(true);}
+    if(e.code==='ArrowDown'){e.preventDefault();if(tutorial.isActive())tutorial.press('down');setDown(true);}
   });
   window.addEventListener('keyup',e=>{
     if(e.code==='Space')setBurn(false);
     if(e.code==='ArrowLeft'||e.code==='KeyA'){setLeft(false);if(tutorial.isActive())tutorial.release('left');}
     if(e.code==='ArrowRight'||e.code==='KeyD'){setRight(false);if(tutorial.isActive())tutorial.release('right');}
-    if(e.code==='ArrowDown')setDown(false);
+    if(e.code==='ArrowDown'){setDown(false);if(tutorial.isActive())tutorial.release('down');}
   });
   window.addEventListener('blur',()=>{
     burning=false;left=false;right=false;down=false;
-    if(tutorial.isActive()){tutorial.release('left');tutorial.release('right');}
+    if(tutorial.isActive()){tutorial.release('left');tutorial.release('right');tutorial.release('down');}
   });
   // Tutorial screen: walk in, then teach moving and jumping.
   let tutorialAnim = null;
@@ -5358,12 +5672,18 @@
       idle: { url:'sprites/jc-idle.png', cols:4, rows:4, frames:16, ms:120 },
       walk: { url:'sprites/jc-walk.png', cols:4, rows:4, frames:16, ms:75 },
       jump: { url:'sprites/jc-jump.png', cols:4, rows:4, frames:16, ms:35 },
+      crouch: { url:'sprites/jc-crouch.png', cols:4, rows:4, frames:16, ms:50 },
     };
-    const held = { left:false, right:false };
+    const held = { left:false, right:false, down:false };
     let active = false, arrived = false, triedLeft = false, triedRight = false, moveDone = false;
     let dir = 0, lastDir = 1, jumping = false, jumped = false, jumpAnim = null, jumpFacing = 1;
     let charTimer = null, charCfg = null, charFrame = 0, swapTimer = null, arriveTimer = null;
+    let crouchPhase = 'none', crouchFrame = 0, crouchTimer = null;
 
+    function setBackgroundPos(cfg, frame) {
+      const col = frame % cfg.cols, row = Math.floor(frame / cfg.cols);
+      walker.style.backgroundPosition = `${col*100/(cfg.cols-1)}% ${row*100/(cfg.rows-1)}%`;
+    }
     function setChar(name) {
       const cfg = SHEETS[name];
       if (charCfg === cfg) return;
@@ -5372,12 +5692,74 @@
       walker.style.backgroundImage = `url(${cfg.url})`;
       walker.style.backgroundSize = `${cfg.cols*100}% ${cfg.rows*100}%`;
       charFrame = 0;
-      const apply = () => {
-        const col = charFrame % cfg.cols, row = Math.floor(charFrame / cfg.cols);
-        walker.style.backgroundPosition = `${col*100/(cfg.cols-1)}% ${row*100/(cfg.rows-1)}%`;
-      };
+      const apply = () => setBackgroundPos(cfg, charFrame);
       apply();
       charTimer = setInterval(() => { charFrame = (charFrame+1) % cfg.frames; apply(); }, cfg.ms * SLOW_FACTOR);
+    }
+    function setCrouchFrame(frame) {
+      const cfg = SHEETS.crouch;
+      clearInterval(charTimer);
+      charTimer = null;
+      charCfg = cfg;
+      crouchFrame = frame;
+      walker.style.backgroundImage = `url(${cfg.url})`;
+      walker.style.backgroundSize = `${cfg.cols*100}% ${cfg.rows*100}%`;
+      setBackgroundPos(cfg, frame);
+    }
+    function cancelCrouch() {
+      clearTimeout(crouchTimer);
+      crouchTimer = null;
+      crouchPhase = 'none';
+      crouchFrame = 0;
+    }
+    function scheduleCrouch() {
+      clearTimeout(crouchTimer);
+      const ms = SHEETS.crouch.ms * SLOW_FACTOR;
+      crouchTimer = setTimeout(() => {
+        if (crouchPhase === 'down') {
+          if (crouchFrame < CROUCH_HOLD_FRAME) {
+            setCrouchFrame(crouchFrame + 1);
+            if (crouchFrame < CROUCH_HOLD_FRAME) scheduleCrouch();
+            else crouchPhase = 'hold';
+          }
+        } else if (crouchPhase === 'up') {
+          if (crouchFrame < CROUCH_END_FRAME) {
+            setCrouchFrame(crouchFrame + 1);
+            scheduleCrouch();
+          } else {
+            crouchPhase = 'none';
+            crouchFrame = 0;
+            refreshPose();
+          }
+        }
+      }, ms);
+    }
+    function startCrouchDown() {
+      clearTimeout(crouchTimer);
+      crouchPhase = 'down';
+      setCrouchFrame(0);
+      scheduleCrouch();
+    }
+    function startCrouchUp() {
+      clearTimeout(crouchTimer);
+      crouchPhase = 'up';
+      setCrouchFrame(CROUCH_HOLD_FRAME);
+      scheduleCrouch();
+    }
+    function refreshPose() {
+      if (!arrived || jumping) return;
+      if (dir !== 0) {
+        if (crouchPhase !== 'none') { clearTimeout(crouchTimer); crouchTimer = null; crouchPhase = 'none'; crouchFrame = 0; }
+        setChar('walk');
+        return;
+      }
+      if (held.down) {
+        if (crouchPhase === 'none' || crouchPhase === 'up') startCrouchDown();
+        return;
+      }
+      if (crouchPhase === 'down' || crouchPhase === 'hold') { startCrouchUp(); return; }
+      if (crouchPhase === 'up') return; // let frames 8-12 finish
+      setChar('idle');
     }
     function currentDir() {
       if (held.right && held.left) return lastDir;
@@ -5393,12 +5775,13 @@
         const fx = facing === -1 ? -1 : 1;
         if (fx !== jumpFacing) { jumpFacing = fx; jumpAnim.effect.setKeyframes(jumpFrames(fx)); }
       } else {
-        setChar(dir === 0 ? 'idle' : 'walk');
+        refreshPose();
       }
     }
     function press(key) {
       if (!arrived || held[key]) return;
       held[key] = true;
+      if (key === 'down') { refreshPose(); return; }
       lastDir = key === 'left' ? -1 : 1;
       if (key === 'left') triedLeft = true; else triedRight = true;
       setDir(currentDir());
@@ -5411,6 +5794,7 @@
     function release(key) {
       if (!held[key]) return;
       held[key] = false;
+      if (key === 'down') { refreshPose(); return; }
       setDir(currentDir());
     }
     function jumpFrames(fx) {
@@ -5420,6 +5804,7 @@
     function jump() {
       if (!arrived || jumping) return;
       jumping = true;
+      cancelCrouch();
       jumpText.classList.remove('show');
       setChar('jump');
       playJumpSound();
@@ -5429,7 +5814,7 @@
       jumpAnim.onfinish = () => {
         jumping = false;
         jumpAnim = null;
-        setChar(dir === 0 ? 'idle' : 'walk');
+        refreshPose();
         if (moveDone && !jumped) {
           jumped = true;
           $('tutorial-chat').classList.add('show');
@@ -5459,7 +5844,8 @@
       },
       stop() {
         active = false;
-        clearInterval(charTimer); clearTimeout(swapTimer); clearTimeout(arriveTimer);
+        clearInterval(charTimer); clearTimeout(swapTimer); clearTimeout(arriveTimer); clearTimeout(crouchTimer);
+        crouchPhase = 'none';
         setDir(0);
       }
     };
@@ -5737,9 +6123,10 @@
     fadeAudioElement(audio, 0, seconds, onDone);
   }
   // Credits music plays until the player returns to the menu.
-  const creditsTheme = new Audio('music/this-generous-man/doo-wop.mp3');
-  creditsTheme.loop = true;
-  creditsTheme.volume = 0.45;
+  const epilogueTheme = new Audio('music/man-of-mirth/epilogue.mp3');
+  epilogueTheme.preload = 'auto';
+  epilogueTheme.loop = true;
+  epilogueTheme.volume = 0.45;
 
   // Footsteps: snow outside, wood inside the shop, looping while Jonathan walks.
   const walkTrackSnow = makeTrack('./sfx/walking-loop-snow.mp3', 0.4);
@@ -5760,17 +6147,31 @@
   // One-shot sound effects (preloaded in preloadAssets below).
   const jumpTracks = Array.from({ length: 5 }, (_, i) => makeTrack(`./sfx/jump-${i + 1}.mp3`, 0.45));
   const impactTracks = Array.from({ length: 5 }, (_, i) => makeTrack(`./sfx/impact-${i + 1}.mp3`, 0.65));
+  const fallScreamTracks = Array.from({ length: 5 }, (_, i) => makeTrack(`./sfx/fall-scream-${i + 1}.mp3`, 0.55));
+  const fallBurnScreamTrack = makeTrack('./sfx/fall-burn-scream-1.mp3', 0.6);
+  let fallScreamHandle = null, fallBurnScreamHandle = null, fallScreamBag = [];
   function playOneShot(track) {
-    if (!track) return;
+    if (!track) return null;
     const ctx = getAudioCtx();
     ctx.resume().catch(() => {});
+    let liveSrc = null, liveGain = null, stopped = false;
+    const handle = {
+      stop() {
+        stopped = true;
+        if (!liveSrc) return;
+        try { liveSrc.stop(); } catch (e) {}
+        try { liveSrc.disconnect(); liveGain.disconnect(); } catch (e) {}
+        liveSrc = null; liveGain = null;
+      }
+    };
     const play = buf => {
-      if (!buf) return;
+      if (!buf || stopped) return;
       const src = ctx.createBufferSource();
       src.buffer = buf;
       const gain = ctx.createGain();
       gain.gain.value = track.volume;
       src.connect(gain).connect(ctx.destination);
+      liveSrc = src; liveGain = gain;
       src.onended = () => {
         try { src.disconnect(); gain.disconnect(); } catch (e) {}
       };
@@ -5778,6 +6179,31 @@
     };
     if (track.buffer) play(track.buffer);
     else loadTrack(track).then(play);
+    return handle;
+  }
+  function nextFallScreamTrack() {
+    if (!fallScreamBag.length) {
+      fallScreamBag = fallScreamTracks.map((_, i) => i);
+      for (let i = fallScreamBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fallScreamBag[i], fallScreamBag[j]] = [fallScreamBag[j], fallScreamBag[i]];
+      }
+    }
+    return fallScreamTracks[fallScreamBag.pop()];
+  }
+  function stopFallScream() {
+    if (fallScreamHandle) { fallScreamHandle.stop(); fallScreamHandle = null; }
+  }
+  function stopFallBurnScream() {
+    if (fallBurnScreamHandle) { fallBurnScreamHandle.stop(); fallBurnScreamHandle = null; }
+  }
+  function playFallScream() {
+    stopFallScream();
+    fallScreamHandle = playOneShot(nextFallScreamTrack());
+  }
+  function playFallBurnScream() {
+    stopFallBurnScream();
+    fallBurnScreamHandle = playOneShot(fallBurnScreamTrack);
   }
   function playJumpSound() {
     playOneShot(jumpTracks[Math.floor(Math.random() * jumpTracks.length)]);
@@ -5894,7 +6320,7 @@
   }
 
   // ---- Intro sequence ----------------------------------------------------
-  const INTRO_VIDEO_SRC = 'video/intro/jc-intro-no-audio.mp4';
+  const INTRO_VIDEO_SRC = 'video/jc-intro.mp4';
   const introTheme = new Audio('music/man-of-mirth/intro.mp3');
   introTheme.loop = true;
   introTheme.volume = 0.45;
@@ -6031,9 +6457,11 @@
     { url: 'sprites/jc-main.webp', type: 'image' },
     { url: 'sprites/jc-fly.png', type: 'image' },
     { url: 'sprites/jc-fall.png', type: 'image' },
+    { url: 'sprites/jc-fall-crouch.png', type: 'image' },
     { url: 'sprites/jc-walk.png', type: 'image' },
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
+    { url: 'sprites/jc-crouch.png', type: 'image' },
     ...COLLECTIBLE_TYPES.flatMap(t =>
       Array.from({ length: COLLECTIBLE_FRAMES }, (_, i) => ({ url: `sprites/collectibles/${t}-${i + 1}.png`, type: 'image' }))),
     ...UPGRADE_BOXES.map(b => ({ url: b.icon, type: 'image' })),
@@ -6048,7 +6476,10 @@
     { url: 'sfx/walking-loop-wood.mp3', type: 'audio', track: walkTrackWood },
     ...jumpTracks.map(t => ({ url: t.src.replace(/^\.\//, ''), type: 'audio', track: t })),
     ...impactTracks.map(t => ({ url: t.src.replace(/^\.\//, ''), type: 'audio', track: t })),
+    ...fallScreamTracks.map(t => ({ url: t.src.replace(/^\.\//, ''), type: 'audio', track: t })),
+    { url: 'sfx/fall-burn-scream-1.mp3', type: 'audio', track: fallBurnScreamTrack },
     { url: 'music/man-of-mirth/intro.mp3', type: 'audio' },
+    { url: 'music/man-of-mirth/epilogue.mp3', type: 'audio' },
     { url: 'music/man-of-mirth/launcher-loop.wav', type: 'audio', track: launchTrack },
     { url: 'music/man-of-mirth/main.mp3', type: 'audio', track: flightTrack },
     { url: 'music/the-long-walk-home/main.mp3', type: 'audio', track: longWalkTrack },
@@ -6121,6 +6552,12 @@
     await fontReady;
     setLoadingProgress(1);
     setTimeout(() => {
+      // Optional preview shortcut: /?ending jumps straight to the ending video.
+      if (new URLSearchParams(location.search).has('ending')) {
+        hideLoadingScreen();
+        startEndingSequence();
+        return;
+      }
       // In a browser the Continue click doubles as the gesture that unlocks audio.
       if (isElectron) { $('loading-continue').classList.add('gone'); startIntro(); }
       else $('loading-continue').classList.add('ready');
