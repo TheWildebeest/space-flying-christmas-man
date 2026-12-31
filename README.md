@@ -64,6 +64,7 @@ Night sky, heavy rain, storm clouds and lightning. Intensity rises with altitude
 - Flight theme starts at 57.975 s on launch, loops from the beginning, and stops at the top of the arc.
 - Walking loops: `sfx/walking-loop-snow.mp3` outside the shop (including the tutorial) and `sfx/walking-loop-wood.mp3` inside the shop; they play only while Jonathan is walking, pause during jumps, and never carry between the snow and shop scenes.
 - Jumping plays one of `sfx/jump-1.mp3` … `sfx/jump-5.mp3`.
+- Falling plays a shuffled one of `sfx/fall-scream-1.mp3` … `sfx/fall-scream-5.mp3`; burning up plays `sfx/fall-burn-scream-1.mp3`.
 - Landing after a flight plays one of `sfx/impact-1.mp3` … `sfx/impact-5.mp3`, chosen by impact speed.
 - Gameplay ambience (`music/gameplay-ambience.mp3`) plays occasionally: after 30 seconds in an outdoor scene it plays once through; once started it continues across the hub, launcher (unmounted) and sleigh, only stopping when entering the shop or loading into the launcher. After it finishes, the 30-second wait resets.
 - Scene music fades out over the 380 ms transition and fades in on the new scene, matching the screen fade.
@@ -89,7 +90,7 @@ One IIFE in `index.html`:
 
 ## Assets
 
-- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-fly.png`, `jc-fall.png`); `jc-main.webp` for the menu and celebration art
+- `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-crouch.png`, `jc-fly.png`, `jc-fall.png`, `jc-fall-crouch.png`); `jc-main.webp` for the menu and celebration art
 - `music/` — intro, launch and flight themes
 - `fonts/molle.woff2` — display font for the game title
 - `dialogue.json` — shop-owner dialogue (`welcome` on the first visit, `ambient` picked at random afterwards)
