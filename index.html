@@ -550,17 +550,6 @@
     mouse: { type: 'paper-card', count: 50 }
   };
   const SPECIAL_UPGRADES = ['birdcage', 'partridge', 'feed-birds', 'bird-brain'];
-  const PAPER_PLURALS = {
-    'paper-card': 'Christmas cards', 'paper-hymn': 'hymn sheets',
-    'paper-plane': 'paper planes', 'paper-kite': 'paper kites'
-  };
-  const NUMBER_WORDS = { 5: 'five', 10: 'ten', 15: 'fifteen', 20: 'twenty', 50: 'fifty' };
-  const TRADE_ASKS = {
-    'paper-card': n => `I haven't sent any Christmas cards yet, I need about ${n}, do you think you could get some for me?`,
-    'paper-hymn': n => `The carol service is short of hymn sheets, I need about ${n}, do you think you could get some for me?`,
-    'paper-plane': n => `The children are folding paper planes, I need about ${n}, do you think you could get some for me?`,
-    'paper-kite': n => `The village kite display needs paper kites, I need about ${n}, do you think you could get some for me?`
-  };
   // Shared launcher layout in the 960x540 grid. Both the focus view and the
   // hub draw this same assembly, just at different scales.
   const GRID = { ground: 438, walkY: 330, walkL: 150, walkR: 560, gapL: 440, gapR: 500,
@@ -1318,6 +1307,68 @@
   const AIRLINER_TYPE = 'airliner';
   const ROCKET_TYPE = 'rocket';
   const SATELLITE_TYPE = 'satellite';
+  const AIRLINER_FRAME_COUNT = 16;
+  const AIRLINER_FRAME_MS = 125;
+  const AIRLINER_SHEET_COLS = 4, AIRLINER_SHEET_ROWS = 4;
+  const airlinerSheet = new Image();
+  airlinerSheet.src = 'sprites/collectibles/airliner.png';
+  function drawAirlinerFrame(frame, size) {
+    if (!airlinerSheet.complete || !airlinerSheet.naturalWidth) return;
+    const fw = airlinerSheet.naturalWidth / AIRLINER_SHEET_COLS;
+    const fh = airlinerSheet.naturalHeight / AIRLINER_SHEET_ROWS;
+    const f = ((frame % AIRLINER_FRAME_COUNT) + AIRLINER_FRAME_COUNT) % AIRLINER_FRAME_COUNT;
+    const sx = (f % AIRLINER_SHEET_COLS) * fw;
+    const sy = Math.floor(f / AIRLINER_SHEET_COLS) * fh;
+    ctx.drawImage(airlinerSheet, sx, sy, fw, fh, -size / 2, -size / 2, size, size);
+  }
+  let airlinerFrameUrls = null;
+  function getAirlinerFrameUrls() {
+    if (airlinerFrameUrls) return airlinerFrameUrls;
+    if (!airlinerSheet.complete || !airlinerSheet.naturalWidth) return null;
+    const fw = airlinerSheet.naturalWidth / AIRLINER_SHEET_COLS;
+    const fh = airlinerSheet.naturalHeight / AIRLINER_SHEET_ROWS;
+    const c = document.createElement('canvas');
+    c.width = fw; c.height = fh;
+    const g = c.getContext('2d');
+    airlinerFrameUrls = Array.from({ length: AIRLINER_FRAME_COUNT }, (_, i) => {
+      g.clearRect(0, 0, fw, fh);
+      g.drawImage(airlinerSheet, (i % AIRLINER_SHEET_COLS) * fw,
+        Math.floor(i / AIRLINER_SHEET_COLS) * fh, fw, fh, 0, 0, fw, fh);
+      return c.toDataURL();
+    });
+    return airlinerFrameUrls;
+  }
+  const ROCKET_FRAME_COUNT = 16;
+  const ROCKET_FRAME_MS = 125;
+  const ROCKET_SHEET_COLS = 4, ROCKET_SHEET_ROWS = 4;
+  const rocketSheet = new Image();
+  rocketSheet.src = 'sprites/collectibles/rocket.png';
+  function drawRocketFrame(frame, size) {
+    if (!rocketSheet.complete || !rocketSheet.naturalWidth) return;
+    const fw = rocketSheet.naturalWidth / ROCKET_SHEET_COLS;
+    const fh = rocketSheet.naturalHeight / ROCKET_SHEET_ROWS;
+    const f = ((frame % ROCKET_FRAME_COUNT) + ROCKET_FRAME_COUNT) % ROCKET_FRAME_COUNT;
+    const sx = (f % ROCKET_SHEET_COLS) * fw;
+    const sy = Math.floor(f / ROCKET_SHEET_COLS) * fh;
+    ctx.drawImage(rocketSheet, sx, sy, fw, fh, -size / 2, -size / 2, size, size);
+  }
+  let rocketFrameUrls = null;
+  function getRocketFrameUrls() {
+    if (rocketFrameUrls) return rocketFrameUrls;
+    if (!rocketSheet.complete || !rocketSheet.naturalWidth) return null;
+    const fw = rocketSheet.naturalWidth / ROCKET_SHEET_COLS;
+    const fh = rocketSheet.naturalHeight / ROCKET_SHEET_ROWS;
+    const c = document.createElement('canvas');
+    c.width = fw; c.height = fh;
+    const g = c.getContext('2d');
+    rocketFrameUrls = Array.from({ length: ROCKET_FRAME_COUNT }, (_, i) => {
+      g.clearRect(0, 0, fw, fh);
+      g.drawImage(rocketSheet, (i % ROCKET_SHEET_COLS) * fw,
+        Math.floor(i / ROCKET_SHEET_COLS) * fh, fw, fh, 0, 0, fw, fh);
+      return c.toDataURL();
+    });
+    return rocketFrameUrls;
+  }
   const SPACE_COLLECTIBLE_TYPES = [ROCKET_TYPE, SATELLITE_TYPE];
   const COLLECTIBLE_TYPES = [...PAPER_TYPES, 'pudding', ...BIRD_TYPES, AIRLINER_TYPE, ...SPACE_COLLECTIBLE_TYPES];
   const COLLECTIBLE_LABELS = {
@@ -1349,6 +1400,7 @@
   const collectibleImages = {};
   for (const t of COLLECTIBLE_TYPES) {
     collectibleImages[t] = [];
+    if (t === AIRLINER_TYPE || t === ROCKET_TYPE) continue; // drawn from 16-frame sprite sheets
     for (let f = 1; f <= COLLECTIBLE_FRAMES; f++) {
       const img = new Image();
       img.src = `sprites/collectibles/${t}-${f}.png`;
@@ -1572,19 +1624,30 @@
   }
   function drawCollectibles() {
     for (const it of collectibles) {
-      const img = collectibleImages[it.type][Math.floor(performance.now() / 125 + it.phase) % COLLECTIBLE_FRAMES];
-      if (!img.complete || !img.naturalWidth) continue;
       const x = it.wx - cameraX, y = it.wy + cameraY;
       const size = collectibleSize(it.type);
-      // Rockets always point straight up; sideways birds and airliners mirror
-      // when flying left so they never fly backwards.
-      if (it.type === ROCKET_TYPE) {
+      if (it.type === AIRLINER_TYPE) {
+        const frame = Math.floor(performance.now() / AIRLINER_FRAME_MS + it.phase) % AIRLINER_FRAME_COUNT;
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(-Math.PI / 2);
-        ctx.drawImage(img, -size / 2, -size / 2, size, size);
+        if (it.vx < 0) ctx.scale(-1, 1);
+        drawAirlinerFrame(frame, size);
         ctx.restore();
-      } else if ((BIRD_TYPES.includes(it.type) || it.type === AIRLINER_TYPE || it.type === ROCKET_TYPE) && it.vx < 0) {
+        continue;
+      }
+      if (it.type === ROCKET_TYPE) {
+        const frame = Math.floor(performance.now() / ROCKET_FRAME_MS + it.phase) % ROCKET_FRAME_COUNT;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-Math.PI / 2); // nose points vertically upwards
+        drawRocketFrame(frame, size);
+        ctx.restore();
+        continue;
+      }
+      const img = collectibleImages[it.type][Math.floor(performance.now() / 125 + it.phase) % COLLECTIBLE_FRAMES];
+      if (!img.complete || !img.naturalWidth) continue;
+      // Sideways birds mirror when flying left.
+      if (BIRD_TYPES.includes(it.type) && it.vx < 0) {
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(-1, 1);
@@ -1797,12 +1860,11 @@
     for (let i = 0; i < storedAirliners.length; i++) {
       const px = centerX + (i - (storedAirliners.length - 1) / 2) * 34;
       const py = centerY - (i % 2) * 10;
-      const img = collectibleImages[AIRLINER_TYPE][Math.floor(time * 2 + i) % 2 ? 2 : 3];
-      if (!img || !img.complete || !img.naturalWidth) continue;
+      const frame = Math.floor(time * 8 + i) % AIRLINER_FRAME_COUNT;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(-Math.PI / 2); // facing vertically upwards
-      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      drawAirlinerFrame(frame, size);
       ctx.restore();
     }
   }
@@ -1817,11 +1879,19 @@
         const col = i % 3, row = Math.floor(i / 3);
         const px = centerX + side * (96 + col * 18);
         const py = GROUND - 122 - row * 36 - (i % 2) * 6;
+        if (type === ROCKET_TYPE) {
+          const frame = Math.floor(time * 8 + i + (side > 0 ? 1.7 : 0)) % ROCKET_FRAME_COUNT;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(-Math.PI / 2); // nose up
+          drawRocketFrame(frame, size);
+          ctx.restore();
+          continue;
+        }
         const img = collectibleImages[type][Math.floor(time * 4 + i + (side > 0 ? 1.7 : 0)) % COLLECTIBLE_FRAMES];
         if (!img || !img.complete || !img.naturalWidth) continue;
         ctx.save();
         ctx.translate(px, py);
-        if (type === ROCKET_TYPE) ctx.rotate(-Math.PI / 2); // nose up
         ctx.drawImage(img, -size / 2, -size / 2, size, size);
         ctx.restore();
       }
@@ -1846,14 +1916,12 @@
       ctx.lineTo(px, py);
       ctx.stroke();
       const frame = plane.engineOut
-        ? 2 + (Math.floor(time * 2 + i) % 2)
-        : Math.floor(time * 8 + plane.phase) % COLLECTIBLE_FRAMES;
-      const img = collectibleImages[AIRLINER_TYPE][frame];
-      if (!img || !img.complete || !img.naturalWidth) return;
+        ? Math.floor(time * 2 + i) % AIRLINER_FRAME_COUNT
+        : Math.floor(time * 8 + plane.phase) % AIRLINER_FRAME_COUNT;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(-Math.PI / 2); // nose points vertically upwards
-      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      drawAirlinerFrame(frame, size);
       ctx.restore();
     });
     ctx.restore();
@@ -1898,12 +1966,11 @@
       ctx.moveTo(santa.x, headY);
       ctx.lineTo(px, py);
       ctx.stroke();
-      const img = collectibleImages[ROCKET_TYPE][Math.floor(time * 8 + rocket.phase) % COLLECTIBLE_FRAMES];
-      if (!img || !img.complete || !img.naturalWidth) return;
+      const frame = Math.floor(time * 8 + rocket.phase) % ROCKET_FRAME_COUNT;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(-Math.PI / 2); // nose points vertically upwards
-      ctx.drawImage(img, -size / 2, -size / 2, size, size);
+      drawRocketFrame(frame, size);
       ctx.restore();
     });
     ctx.restore();
@@ -2774,7 +2841,26 @@
   }
 
   // ---- Tutorial-style props, drawn on the game canvas ---------------------
-  function drawTreeProp(x, baseY, height) {
+  // The pear artwork from the partridge upgrade icon, reused on pear trees.
+  function drawPear(cx, cy, scale = 1) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#5d6d1d';
+    ctx.beginPath(); ctx.ellipse(0, 2.5, 3.4, 4.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -1.5, 2.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#c8d94a';
+    ctx.beginPath(); ctx.ellipse(0, 2.5, 2.7, 3.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, -1.5, 1.9, 2.2, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.ellipse(-1, 1.5, .8, 1.4, -0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#6b4423'; ctx.lineWidth = 1; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -3.6); ctx.lineTo(0.5, -5.5); ctx.stroke();
+    ctx.fillStyle = '#2f7d4f';
+    ctx.beginPath(); ctx.ellipse(2, -4.6, 2, 1.1, -0.4, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  function drawTreeProp(x, baseY, height, withPears = false) {
     const s = height / 100;
     ctx.save(); ctx.translate(x, baseY - height); ctx.scale(s, s);
     ctx.fillStyle = '#1c2c4a'; ctx.globalAlpha = .25;
@@ -2793,9 +2879,14 @@
     ctx.beginPath(); ctx.moveTo(12,34); ctx.quadraticCurveTo(30,40,48,34);
     ctx.moveTo(8,60); ctx.quadraticCurveTo(30,67,52,60);
     ctx.moveTo(4,84); ctx.quadraticCurveTo(30,92,56,84); ctx.stroke();
-    const dots = [[30,4,4,'#ffd166'],[22,52,2.5,'#f36b50'],[38,72,2.5,'#6fb7ff'],[26,78,2.5,'#ffd166']];
-    for (const [cx, cy, r, fill] of dots) {
-      ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+    if (withPears) {
+      const pears = [[30,18,.85],[21,28,.75],[39,28,.75],[18,48,.8],[42,48,.8],[26,68,.85],[39,70,.8]];
+      for (const [cx, cy, sc] of pears) drawPear(cx, cy, sc);
+    } else {
+      const dots = [[30,4,4,'#ffd166'],[22,52,2.5,'#f36b50'],[38,72,2.5,'#6fb7ff'],[26,78,2.5,'#ffd166']];
+      for (const [cx, cy, r, fill] of dots) {
+        ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -2856,7 +2947,7 @@
     ctx.fillText('NORTH POLE', dir > 0 ? 39 : 51, 23);
     ctx.restore();
   }
-  function drawWildernessProps(worldLeft, groundY, toScreen, skipMain = true) {
+  function drawWildernessProps(worldLeft, groundY, toScreen, skipMain = true, treeHasPears = null) {
     const first = Math.floor((worldLeft - 220) / WILD_PROP_SPACING);
     const last = Math.ceil((worldLeft + W + 220) / WILD_PROP_SPACING);
     for (let i = first; i <= last; i++) {
@@ -2864,7 +2955,7 @@
       if (skipMain && inMainWorld(p.wx)) continue;
       const sx = toScreen(p.wx);
       if (sx < -220 || sx > W + 220) continue;
-      if (p.kind === 'tree') drawTreeProp(sx, groundY, WILD_TREE_HEIGHT);
+      if (p.kind === 'tree') drawTreeProp(sx, groundY, WILD_TREE_HEIGHT, !!(treeHasPears && treeHasPears(i)));
       else drawLampProp(sx, groundY, WILD_PROP_HEIGHT);
     }
   }
@@ -2892,8 +2983,8 @@
     drawLauncherAssembly(HUB_K, HUB_OX, HUB_OY, LAUNCHER_HUB_RANGE);
   }
 
-  function drawHubNorthPole() {
-    const cx = W / 2;
+  function drawHubNorthPole(cx = W / 2) {
+    if (cx < -200 || cx > W + 200) return;
     const poleTop = 32, baseY = GROUND;
     const poleW = 24; // about the launcher piston chamber's width at hub scale
     const x = cx - poleW / 2;
@@ -4371,68 +4462,69 @@
     releaseBirdsToShop();
     saveGame();
     dialogueLines = [{ character: 'shop-owner',
-      content: "The more the merrier! They'll be right at home in the shop." }];
+      content: dialoguePath('gifts.bird-brain.accept', '') }];
     dialogueIndex = 0;
     renderDialogue();
   }
+  function dialoguePath(path, fallback) {
+    const value = path.split('.').reduce((obj, key) => (obj == null ? undefined : obj[key]), dialogueData);
+    return value === undefined ? fallback : value;
+  }
+  function formatDialogueText(template, vars = {}) {
+    return String(template == null ? '' : template)
+      .replace(/\{(\w+)\}/g, (match, key) => (vars[key] != null ? vars[key] : match));
+  }
+  function dialogueLinesFromData(lines, vars = {}) {
+    if (!Array.isArray(lines)) return [];
+    return lines.map(line => ({ ...line, content: formatDialogueText(line.content, vars) }));
+  }
   function buildGiftLines(item) {
-    if (item.id === 'birdcage') {
-      item.owned = true;
-      saveGame();
-      return [
-        { character: 'shop-owner', content: "Two kinds of birds already! You'll want somewhere to keep them between flights." },
-        { character: 'shop-owner', content: "Here — take this birdcage. It'll keep your flock safe on the launcher." },
-        { character: 'jc', content: "Thank you! They'll be right at home." }
-      ];
-    }
-    if (item.id === 'partridge') {
-      item.owned = true;
-      saveGame();
-      return [
-        { character: 'shop-owner', content: "All four kinds of birds, and a cage to keep them! I've been planting pear trees around the North Pole in the hope of attracting partridges." },
-        { character: 'shop-owner', content: "Take this pear. Maybe you'll meet a partridge in a pear tree on your way home." },
-        { character: 'jc', content: "A pear! How delightful." }
-      ];
-    }
-    if (item.id === 'feed-birds') {
-      item.owned = true;
-      saveGame();
-      return [
-        { character: 'shop-owner', content: "You've got at least five of every kind of bird in your flock now. You need to feed them to give them more stamina for flights." },
-        { character: 'shop-owner', content: "Take this bird feed — keep them fed and they'll fly longer." },
-        { character: 'jc', content: "Thank you! They look hungry." }
-      ];
-    }
+    const gift = dialoguePath(`gifts.${item.id}`, null);
+    if (!gift) return null;
     if (item.id === 'bird-brain') {
-      return [
-        { character: 'shop-owner', content: "Seventy-five birds? That's a lot of beaks to feed. I've had a bird-brained idea!" },
-        { character: 'shop-owner', content: "Why not move the flock to the shop where they'll be more comfortable? They can peck around, take short flights, and lay eggs between yours." },
-        { character: 'shop-owner', content: "What do you say?", choices: [
-          { label: 'Move the flock to the shop', action: () => acceptBirdBrainGift(item) },
-          { label: 'Not yet', action: () => {
-            dialogueLines = [{ character: 'shop-owner', content: "No rush — the offer stands." }];
+      const lines = dialogueLinesFromData(gift.lines || []);
+      if (lines.length) {
+        lines[lines.length - 1] = { ...lines[lines.length - 1], choices: [
+          { label: gift.acceptChoice || '', action: () => acceptBirdBrainGift(item) },
+          { label: gift.declineChoice || '', action: () => {
+            dialogueLines = [{ character: 'shop-owner',
+              content: formatDialogueText(gift.decline || '') }];
             dialogueIndex = 0;
             renderDialogue();
           } }
-        ] }
-      ];
+        ] };
+      }
+      return lines;
     }
-    return null;
+    item.owned = true;
+    saveGame();
+    return dialogueLinesFromData(gift);
+  }
+  function tradeVars(item) {
+    const trade = UPGRADE_TRADES[item.id];
+    return {
+      name: item.name,
+      count: trade.count,
+      words: dialoguePath(`trade.numberWords.${trade.count}`, String(trade.count)),
+      plural: dialoguePath(`trade.paperNames.${trade.type}`, COLLECTIBLE_NAMES[trade.type] || trade.type),
+      have: paperCount(trade.type)
+    };
+  }
+  function tradeText(key, vars) {
+    return formatDialogueText(dialoguePath('trade.' + key, ''), vars);
   }
   function buildTradeLines(item) {
     const trade = UPGRADE_TRADES[item.id];
     if (!trade) return [];
-    const words = NUMBER_WORDS[trade.count] || String(trade.count);
-    const plural = PAPER_PLURALS[trade.type] || COLLECTIBLE_NAMES[trade.type] || trade.type;
-    const have = paperCount(trade.type);
+    const vars = tradeVars(item);
     return [
-      { character: 'shop-owner', content: TRADE_ASKS[trade.type](words) },
+      { character: 'shop-owner', content: tradeText(`asks.${trade.type}`, vars) },
       { character: 'shop-owner',
-        content: `I'll give you ${item.name} for ${words} ${plural}. What do you say?`,
+        content: tradeText('offer', vars),
         choices: [
-          { label: `Give him ${words} ${plural} (you have ${have})`, action: () => resolveTrade(item) },
-          { label: 'Not now', action: () => {
-            dialogueLines = [{ character: 'shop-owner', content: 'Maybe next time, Jonathan.' }];
+          { label: tradeText('giveChoice', vars), action: () => resolveTrade(item) },
+          { label: tradeText('declineChoice', vars), action: () => {
+            dialogueLines = [{ character: 'shop-owner', content: tradeText('decline', vars) }];
             dialogueIndex = 0;
             renderDialogue();
           } }
@@ -4442,11 +4534,9 @@
   function resolveTrade(item) {
     const trade = UPGRADE_TRADES[item.id];
     if (!trade) { closeDialogue(); return; }
-    const have = paperCount(trade.type);
-    const plural = PAPER_PLURALS[trade.type] || COLLECTIBLE_NAMES[trade.type] || trade.type;
-    if (have < trade.count) {
-      dialogueLines = [{ character: 'shop-owner',
-        content: `You've only got ${have} ${plural}. I need ${trade.count} — come back when you have enough!` }];
+    const vars = tradeVars(item);
+    if (vars.have < trade.count) {
+      dialogueLines = [{ character: 'shop-owner', content: tradeText('notEnough', vars) }];
       dialogueIndex = 0;
       renderDialogue();
       return;
@@ -4456,7 +4546,7 @@
     item.owned = true;
     if (item.id === 'bird-brain') releaseBirdsToShop();
     saveGame();
-    dialogueLines = [{ character: 'shop-owner', content: `A pleasure doing business! The ${item.name} is yours.` }];
+    dialogueLines = [{ character: 'shop-owner', content: tradeText('success', vars) }];
     dialogueIndex = 0;
     renderDialogue();
   }
@@ -4779,6 +4869,16 @@
   }
   // Perch birds on one of the three snow lines, at a deterministic random
   // point along it. High birds use the top line so they sit at Jonathan's peak.
+  // Empty half-canvas strips beside the destination scene only during the
+  // walk home, so wilderness props/signs do not crowd the scene.
+  function inWalkHomeGap(wx) {
+    if (!wildLanding) return false;
+    if (wildLanding.targetScene === 'hub')
+      return wx >= WORLD.hubSpan[0] - W / 2 && wx <= WORLD.hubSpan[0];
+    if (wildLanding.targetScene === 'sleigh')
+      return wx >= WORLD.sleighSpan[1] && wx <= WORLD.sleighSpan[1] + W / 2;
+    return false;
+  }
   function treeBirdPerch(i) {
     const high = hash01(i * 23.3) < 0.45;
     const lineIndex = high ? 0 : 1 + Math.floor(hash01(i * 31.7) * 2);
@@ -4792,6 +4892,9 @@
       dx: lx * scale,
       footY: GROUND - WILD_TREE_HEIGHT + ly * scale
     };
+  }
+  function treeHasPartridge(i) {
+    return hasUpgrade('partridge') && treeBirdAt(i) !== null;
   }
   function treeBirdAt(i) {
     const p = wildPropAt(i);
@@ -4816,6 +4919,7 @@
     const first = Math.floor((camLeft - 220) / WILD_PROP_SPACING);
     const last = Math.ceil((camLeft + W + 220) / WILD_PROP_SPACING);
     for (let i = first; i <= last; i++) {
+      if (inWalkHomeGap(wildPropAt(i).wx)) continue;
       const state = treeBirdAt(i);
       if (!state || state.collected) continue;
       if (state.peck > 0) {
@@ -4852,6 +4956,7 @@
     const first = Math.floor((camLeft - 220) / WILD_PROP_SPACING);
     const last = Math.ceil((camLeft + W + 220) / WILD_PROP_SPACING);
     for (let i = first; i <= last; i++) {
+      if (inWalkHomeGap(wildPropAt(i).wx)) continue;
       const state = treeBirdAt(i);
       if (!state || state.collected) continue;
       const perch = treeBirdPerch(i);
@@ -4877,7 +4982,7 @@
     drawSkyAndClouds();
     drawGroundStrip();
     const camLeft = wildLanding ? wildLanding.playerWorldX - W/2 : 0;
-    drawWildernessProps(camLeft, GROUND, wx => wx - camLeft);
+    drawWildernessProps(camLeft, GROUND, wx => !inWalkHomeGap(wx) ? wx - camLeft : -9999, true, treeHasPartridge);
     drawWildTreeBirds(camLeft);
     if (wildLanding) {
       // Draw the destination scene in world space so its buildings scroll into
@@ -4885,12 +4990,13 @@
       if (wildLanding.targetScene === 'hub') {
         drawShopBuilding(WORLD.hubSpan[0] + 48 - camLeft, GROUND);
         drawLauncherAssembly(HUB_K, WORLD.hubSpan[0] + HUB_OX - camLeft, HUB_OY, LAUNCHER_HUB_RANGE);
+        drawHubNorthPole(WORLD.hubSpan[0] + W / 2 - camLeft);
       } else {
         drawLauncherAssembly(HUB_K, WORLD.sleighSpan[0] + SLEIGH_OX - camLeft, HUB_OY, LAUNCHER_SLEIGH_RANGE);
         drawSleigh(WORLD.sleighSpan[0] + W * 0.64 - camLeft, GROUND);
       }
       const signX = wildLanding.signWorldX - camLeft;
-      if (signX > -220 && signX < W + 220)
+      if (!inWalkHomeGap(wildLanding.signWorldX) && signX > -220 && signX < W + 220)
         drawNorthPoleSign(signX, GROUND, 170, wildLanding.towardBase);
     }
     drawToasts();
@@ -4944,8 +5050,16 @@
         img = document.createElement('img');
         img.className = 'debrief-sprite';
         img.alt = '';
-        const first = collectibleImages[type][0];
-        if (first && first.src) img.src = first.src;
+        if (type === AIRLINER_TYPE) {
+          const urls = getAirlinerFrameUrls();
+          if (urls) img.src = urls[0];
+        } else if (type === ROCKET_TYPE) {
+          const urls = getRocketFrameUrls();
+          if (urls) img.src = urls[0];
+        } else {
+          const first = collectibleImages[type][0];
+          if (first && first.src) img.src = first.src;
+        }
       } else {
         const icon = document.createElement('span');
         icon.className = 'debrief-sprite debrief-stat-icon';
@@ -5062,7 +5176,15 @@
       const frame = Math.floor(now / 125) % COLLECTIBLE_FRAMES;
       let shownTotal = 0;
       for (const row of rows) {
-        if (row.type) {
+        if (row.type === AIRLINER_TYPE) {
+          const urls = getAirlinerFrameUrls();
+          const nextSrc = urls && urls[Math.floor(now / AIRLINER_FRAME_MS) % AIRLINER_FRAME_COUNT];
+          if (nextSrc && row.img.getAttribute('src') !== nextSrc) row.img.setAttribute('src', nextSrc);
+        } else if (row.type === ROCKET_TYPE) {
+          const urls = getRocketFrameUrls();
+          const nextSrc = urls && urls[Math.floor(now / ROCKET_FRAME_MS) % ROCKET_FRAME_COUNT];
+          if (nextSrc && row.img.getAttribute('src') !== nextSrc) row.img.setAttribute('src', nextSrc);
+        } else if (row.type) {
           const nextSrc = collectibleImages[row.type][frame] && collectibleImages[row.type][frame].src;
           if (nextSrc && row.img.getAttribute('src') !== nextSrc) row.img.setAttribute('src', nextSrc);
         }
@@ -6462,8 +6584,9 @@
     { url: 'sprites/jc-jump.png', type: 'image' },
     { url: 'sprites/jc-idle.png', type: 'image' },
     { url: 'sprites/jc-crouch.png', type: 'image' },
-    ...COLLECTIBLE_TYPES.flatMap(t =>
+    ...COLLECTIBLE_TYPES.filter(t => t !== AIRLINER_TYPE).flatMap(t =>
       Array.from({ length: COLLECTIBLE_FRAMES }, (_, i) => ({ url: `sprites/collectibles/${t}-${i + 1}.png`, type: 'image' }))),
+    { url: 'sprites/collectibles/airliner.png', type: 'image' },
     ...UPGRADE_BOXES.map(b => ({ url: b.icon, type: 'image' })),
     { url: 'christmas-man-suit.png', type: 'image' },
     { url: 'favicon.png', type: 'image' },

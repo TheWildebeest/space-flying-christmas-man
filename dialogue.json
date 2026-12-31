@@ -2,105 +2,373 @@
   "welcome": [
     {
       "character": "shop-owner",
-      "content": "Ah, Jonathan Christmas! If it isn't the Man of M.I.R.T.H. himself!"
+      "content": "Welcome to the North Pole! My name is Jonathan Shopkeer, and I'm a man of trade. How about you?"
     },
     {
       "character": "jc",
-      "content": "It is.\nHello!\nOr should I say... Hell-ho-ho-ho!"
+      "content": "Thank you! I'm Jonathan Christmas, a man of mirth."
     },
     {
       "character": "shop-owner",
-      "content": "You shouldn't.\n\nWhat brings you to the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.) today, Jonathan?"
+      "content": "Jonathan Christmas! Nice to meet you. So, what brings you to the North Pole on Christmas Eve?"
     },
     {
       "character": "jc",
-      "content": "I just thought I'd drop in and visit the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.) to remind myself about one of the things that I am the man of!"
+      "content": "Oh, I just need to find a way of getting a Type D travel adapter to the International Space Station so Jonathan Spaceman can charge his phone."
     },
     {
       "character": "shop-owner",
-      "content": "Oh! Haha. I thought you were the inventor of the Manually Integrated Rocket Transport Harness (M.I.R.T.H.), not the founder and CEO of the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.)."
+      "content": "Oh goodness! Ahh it's such a shame that the sleigh is already booked out this evening, otherwise you could have used that to make the trip."
     },
     {
       "character": "jc",
-      "content": "That's a common misconception! Within the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.), we do use the Manually Integrated Rocket Transport Harness (M.I.R.T.H.) for short trips between our larger vehicles (Manned Integrated Rocket Transit Hardware (M.I.R.T.H.)), but I didn't invent the Manually Integrated Rocket Transport Harness (M.I.R.T.H.)."
+      "content": "Ohh... yes, that would have been very useful! I'm having to improvise in order to get airborne."
     },
     {
       "character": "shop-owner",
-      "content": "Ok."
-    },
-    {
-      "character": "shop-owner",
-      "content": "So are you here to buy upgrades by selecting them from the shelves to view the upgrade and then pressing \"Purchase\"? Or are you just browsing by viewing the upgrades and pressing \"Back\"?"
+      "content": "Well good luck with it! And be careful out there, we've had strong winds this week. Just the other morning when I was opening up, a huge gust of wind swept up most of our stock!"
     },
     {
       "character": "jc",
-      "content": "You already asked me what brought me here. I answered you: \"I just thought I'd drop in and visit the Manned Interplanetary Rocket Transit Hub (M.I.R.T.H.) to remind myself about one of the things that I am the man of!\""
+      "shop-owner": "Oh gosh that's terrible! Hopefully my trusty white crocs will keep me stable while airborne..."
     },
     {
       "character": "shop-owner",
-      "content": "I see. That seemed a little contrived. I thought you were just being silly. Anyway. Wait — \"one of the things\" you're the man of? What other thing are you the man of?"
+      "content": "Oh right! Is that... is that what they do? Are they good at keeping you stable during a flight? I mean, is that like... canon?"
+    },
+    {
+      "character":"jc",
+      "content": "Oh, erm... I mean... I guess so? I was sort of saying it as a joke, but... I guess it closes a loophole."
+    },
+    {
+      "character": "shop-owner",
+      "content": "Well it's rather tenuous and still doesn't explain much, but we can go with that for now I guess. Until we can think of something better "
     },
     {
       "character": "jc",
-      "content": "Why, I'm a man of mirth of course! Ha, ha, ha, ha, ha!"
+      "content": "I mean. If you're going to break the fourth wall like that, I guess don't be surprised when it gets windy in here?"
     },
     {
       "character": "shop-owner",
-      "content": "Oh! Ha, ha, ha, ha, ha!"
+      "content": "Ah geez. I gotta be honest, that stings a little bit. I'm trying to keep it light and breezy here."
     },
     {
       "character": "jc",
-      "content": "Ha, ha, ha! Ho, ho, ho!"
+      "content": "Yeah, well congratulations, you've certainly kept it breezy."
+    },
+    { "character": "shop-owner",
+      "content": "Hey man are you for real? I'm not liking this vibe you're bringing."
+    },
+    {
+      "character":"jc",
+      "content": "Ah don't mind me, I'm just bustin' your chops man!"
     },
     {
       "character": "shop-owner",
-      "content": "Ha, ha."
+      "content": "Oh gosh, haha. I was like 'where is this judgy vibe coming from, I've been all nice and welcoming'"
     },
     {
       "character": "jc",
-      "content": "HO HO HO!!!!!"
+      "content": "Ah sorry if I overdid it! I was just trying to be funny. After all, I am a man of..."
     },
     {
       "character": "shop-owner",
-      "content": "Hehe."
+      "content": "...crap jokes? Haha, just kidding!"
+    },
+    {
+      "character": "jc",
+      "content": "...mirth! Wait wha— ... ahaha! Oh man you totally got me back!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Haha yeah, I give as good as I get!"
+    },
+    {
+      "character": "jc",
+      "content": "Man of mischief over here!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Ahahaha. Ok good chat. I'll let you get back to it. Feel free to come back in for a chat any time!"
+    },
+    {
+      "character": "jc",
+      "content": "Ah thank you! I'll be back for sure. Bye for now!"
+    },
+    {
+      "character": "shop-owner",
+      "content": "Goodbye!"
     }
   ],
   "ambient": [
     [
       {
         "character": "shop-owner",
-        "content": "Back so soon?"
+        "content": "Such a shame about the paper kites."
       },
       {
         "character": "jc",
-        "content": "I am"
+        "content": "Oh? What happened?"
       },
       {
         "character": "shop-owner",
-        "content": "Nice! What are you looking for?"
+        "content": "The schoolchildren had a crafts day, and they had made paper kites as Christmas presents. They were going to give them to their parents this evening!"
+      },
+      {
+        "character": "shop-owner",
+        "content": "We were storing them here, but the wind... *sigh*"
       },
       {
         "character": "jc",
-        "content": "Stop asking me so many questions."
+        "content": "Oh dear! What a bummer."
       }
     ],
     [
       {
         "character": "shop-owner",
-        "content": "Your white crocs may seem a little odd."
+        "content": "Such a shame about the paper kites."
       },
       {
         "character": "jc",
-        "content": "Oh?"
+        "content": "Oh? What happened?"
       },
       {
         "character": "shop-owner",
-        "content": "But your giving heart is the perfect nod!"
+        "content": "The schoolchildren had a crafts day, and they had made paper kites as Christmas presents. They were going to give them to their parents this evening!"
+      },
+      {
+        "character": "shop-owner",
+        "content": "We were storing them here, but the wind... *sigh*"
       },
       {
         "character": "jc",
-        "content": "I don't understand what that means at all."
+        "content": "Oh dear! What a bummer."
+      }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "The puddings! Not the puddings!"
+      },
+      {
+        "character": "jc",
+        "content": "Is that Christmas puddings you're talking about?"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Yes... I've just heard from the local restaurant that their brandy-soaked Christmas puddings all caught fire after one of them was placed to a candle!"
+      },
+      {
+        "character": "jc",
+        "content": "Oh well, at least they're still edible right? I mean, setting them on fire is something that people do deliberately."
+      },
+      {
+        "character": "shop-owner",
+        "content": "If only! These ones apparently just took off like rockets. Out the window, and off in to the night sky..."
+      },
+      {
+        "character": "jc",
+        "content": "That really is remarkably bad luck!"
       }
     ]
-  ]
+  ],
+  "trade": {
+    "asks": {
+      "paper-card": "I haven't sent any Christmas cards yet, I need about {words}, do you think you could get some for me?",
+      "paper-hymn": "The carol service is short of hymn sheets, I need about {words}, do you think you could get some for me?",
+      "paper-plane": "The children are folding paper planes, I need about {words}, do you think you could get some for me?",
+      "paper-kite": "The village kite display needs paper kites, I need about {words}, do you think you could get some for me?"
+    },
+    "paperNames": {
+      "paper-card": "Christmas cards",
+      "paper-hymn": "hymn sheets",
+      "paper-plane": "paper planes",
+      "paper-kite": "paper kites"
+    },
+    "numberWords": {
+      "5": "five",
+      "10": "ten",
+      "15": "fifteen",
+      "20": "twenty",
+      "50": "fifty"
+    },
+    "offer": "I'll give you {name} for {words} {plural}. What do you say?",
+    "giveChoice": "Give him {words} {plural} (you have {have})",
+    "declineChoice": "Not now",
+    "decline": "Maybe next time, Jonathan.",
+    "notEnough": "You've only got {have} {plural}. I need {count} — come back when you have enough!",
+    "success": "A pleasure doing business! The {name} is yours."
+  },
+  "gifts": {
+    "birdcage": [
+      {
+        "character": "shop-owner",
+        "content": "Two kinds of birds already! You'll want somewhere to keep them between flights."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Here — take this birdcage. It'll keep your flock safe on the launcher."
+      },
+      {
+        "character": "jc",
+        "content": "Thank you! They'll be right at home."
+      }
+    ],
+    "partridge": [
+      {
+        "character": "shop-owner",
+        "content": "That's quite a variety of birds you've got out there! Robins, geese, owls, turkeys..."
+      },
+      {
+        "character": "jc",
+        "content": "Yes, it's coming along well! I'm very fond of them. It would be nice to have another type of bird too, though."
+      },
+      {
+        "character": "jc",
+        "content": "By the way, is that a pear on your shelf?"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Yes... I've been engaged in a little side project the past few decades, planting pear seeds around the North Pole."
+      },
+      {
+        "character": "jc",
+        "content": "Oh right. Actually I thought I saw a pear tree the other day, but it turned out it was just a Christmas tree with baubles on."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Take a closer look next time! My pear trees should be approaching full height any day now."
+      },
+      {
+        "character": "shop-owner",
+        "content": "In fact, why don't you take this pear—you must be hungry. You can plant the seeds for me next time you go for a walk."
+      },
+      {
+        "character": "jc",
+        "content": "Ok sure, thank you!"
+      },
+      {
+        "character": "jc",
+        "content": "Who knows, maybe I'll find another type of bird for my flock after all!"
+      },
+      {
+        "character": "shop-owner",
+        "content": "..."
+      },
+      {
+        "character": "jc",
+        "content": "*ahem* I said, who knows... maybe I WILL find another type of bird for my flock after all!!"
+      },
+      {
+        "character": "jc",
+        "content": "With all these PEAR TREES that are supposedly growing nearby!"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Sorry I'm not following... a pear is a fruit, not a type of bird? Is there such thing as a 'pear-bird'? Or is this a pun or something?"
+      },
+      {
+        "character": "jc",
+        "content": "Good grief, you're really gonna make me spell it out?"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Erm... P... E... A... ... R?"
+      },
+      {
+        "character": "jc",
+        "content": "You know what? Never mind. Yes. Pear-birds. That's... the type of bird I was thinking of."
+      },
+      {
+        "character": "shop-owner",
+        "content": "I see."
+      },
+      {
+        "character": "jc",
+        "content": "See you later."
+      },
+      {
+        "character": "shop-owner",
+        "content": "♫ On the first day of Christmas ♬\n♪ my true love gave to me...♫"
+      },
+      {
+        "character": "shop-owner",
+        "content": "♫ A PEAR BIRD... ♫"
+      },
+      {
+        "character": "jc",
+        "content": "Oh... my..."
+      },
+              {
+        "character": "shop-owner",
+        "content": "♬ IN A PARTRIDGE TREEEEEEE... ♫"
+      }
+    ],
+    "feed-birds": [
+      {
+        "character": "shop-owner",
+        "content": "Your flock is really coming along now! I hope you're feeding them well — it's a lot of work for them, lifting a grown man off the ground!"
+      },
+      {
+        "character": "jc",
+        "content": "They keep pecking away at pudding crumbs, but I haven't actually been feeding them much outside of that."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Here, take some of this bird feed with you. Keep them well fed, and they'll be able to fly longer."
+      },
+      {
+        "character": "jc",
+        "content": "Thank you! I'll make sure they don't go hungry any more."
+      }
+    ],
+    "bird-brain": {
+      "lines": [
+        {
+          "character": "shop-owner",
+          "content": "I know I keep saying this but... that flock of yours is getting enormous! How many do you have now?"
+        },
+        {
+          "character": "jc",
+          "content": "I know! Last time I counted it was about seventy-four, but it's probably more than that by now."
+        },
+        {
+          "character": "shop-owner",
+          "content": "My my, that's a lot of beaks to feed. Hey, do you think... you know what, ignore me, that's a totally bird-brained idea."
+        },
+        {
+          "character": "jc",
+          "content": "Ah no, it's fine. Please go on. What are you thinking?"
+        },
+        {
+          "character": "shop-owner",
+          "content": "I think I mentioned it already previously actually. It was just — I was thinking, maybe they'd be more comfortable here inside the shop? We could even see about getting them laying."
+        },
+        {
+          "character": "shop-owner",
+          "content": "But yeah, now that I think about it, if they're in here laying then it would mean you can't—"
+        },
+        {
+          "character": "jc",
+          "content": "No, that is a brilliant idea! And I don't remember you mentioning it previously, though perhaps you did and I have a terrible memory!"
+        },
+        {
+          "character": "jc",
+          "content": "They would definitely be happier indoors where it's warm."
+        },
+        {
+          "character": "shop-owner",
+          "content": "Yes they would, but if I were you I would think twice about—"
+        },
+        {
+          "character": "jc",
+          "content": "Say no more!"
+        }
+      ],
+      "acceptChoice": "Move the flock to the shop",
+      "declineChoice": "No thanks",
+      "decline": "Ok, yeah that's probably a sensible decision! You can always change your mind later. Not that you would want to!",
+      "accept": "That's very good of you, Jonathan. They will be happy and well-fed in here. I do hope it doesn't set you back too much though..."
+    }
+  }
 }
