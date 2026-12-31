@@ -170,6 +170,116 @@
         "character": "jc",
         "content": "That really is remarkably bad luck!"
       }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "Sounds like you've been hitting the ground pretty hard out there! Are you crouching down when you fall?"
+      },
+      {
+        "character": "jc",
+        "content": "I haven't really noticed to be honest... I probably do tend to curl up into a ball I suppose."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Crouching down and curling up into a ball is just going to make you accelerate downwards faster! And when you're ascending it will just slow your ascent."
+      },
+      {
+        "character": "jc",
+        "content": "That's good to know, thank you!"
+      }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "Have you had a chance to look around the area?"
+      },
+      {
+        "character": "jc",
+        "content": "I've been pretty focused on trying to make it to the International Space Station to be honest."
+      },
+      {
+        "character": "shop-owner",
+        "content": "It's nice to just head out somewhere and walk back to the North Pole sometimes, don't you think?"
+      },
+      {
+        "character": "jc",
+        "content": "It sounds like it would just be a lot of time out in the cold."
+      },
+      {
+        "character": "shop-owner",
+        "content": "I always try to get a good distance away so I can have a nice long walk back home."
+      },
+      {
+        "character": "jc",
+        "content": "Good for you."
+      }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "Jonathan!"
+      },
+      {
+        "character": "jc",
+        "content": "Hello, Jonathan."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Some impressive jumping you've been doing out there."
+      },
+      {
+        "character": "jc",
+        "content": "Yes, I seem to be able to jump higher when I sort of... like, if I tense up like I'm jumping, even though I can't actually jump mid-air, it seems to help."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Impressive! That must get tiring though."
+      },
+      {
+        "character": "jc",
+        "content": "Yes, I do run out of stamina eventually."
+      },
+      {
+        "character": "shop-owner",
+        "content": "Stamina, you say?"
+      },
+      {
+        "character": "jc",
+        "content": "Yes, it's like... jump-stamina."
+      },
+      {
+        "character": "shop-owner",
+        "content": "'This just in—holding a jump mid air helps ascent, uses up stamina'"
+      },
+      {
+        "character": "jc",
+        "content": "'STAMINA: 100% but decreasing'"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Use up that stamina while you're ascending!"
+      },
+      {
+        "character": "jc",
+        "content": "'STAMINA!"
+      },
+      {
+        "character": "shop-owner",
+        "content": "Remember, it's 'stamina'. Not 'fuel'"
+      },
+      {
+        "character": "jc",
+        "content": "Not fuel! NEVER fuel! It's STAMINA!"
+      },
+      {
+        "character": "shop-owner",
+        "content": "STAMINAAAAAA!"
+      },
+      {
+        "character": "jc",
+        "content": "STAAAAAAMINA!"
+      }
     ]
   ],
   "trade": {
