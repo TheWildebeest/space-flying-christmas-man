@@ -14,6 +14,12 @@ factor) to the URL, e.g. `http://localhost:9627/?slow=10`.
 
 `file://` is not supported (the game fetches audio and sprite assets over HTTP). Any static server works, and that mirrors what GitHub Pages serves.
 
+## Browser (GitHub Pages)
+
+Pushing to `main` deploys the browser build through `.github/workflows/pages.yml`. Once Pages is enabled for the repository (Settings → Pages → Source: **GitHub Actions**), the game is playable at:
+
+https://thewildebeest.github.io/space-flying-christmas-man/
+
 ## Desktop app (Electron)
 
 ```sh
