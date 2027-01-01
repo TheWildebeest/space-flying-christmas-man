@@ -1,6 +1,6 @@
 # 🚀 Space Flying Christmas Man
 
-Single-file HTML5 canvas game about Jonathan Christmas riding a rocket through a thunderstorm. No build tools, no dependencies.
+Single-file HTML5 canvas game about Jonathan Christmas riding a rocket through a thunderstorm. The browser version has no build tools or dependencies; the Electron desktop wrapper lives in `electron/`.
 
 ## Run
 
@@ -13,6 +13,18 @@ For a slow-motion pass over animation frames, append `?slow=10` (or another
 factor) to the URL, e.g. `http://localhost:9627/?slow=10`.
 
 `file://` is not supported (the game fetches audio and sprite assets over HTTP). Any static server works, and that mirrors what GitHub Pages serves.
+
+## Desktop app (Electron)
+
+```sh
+npm install
+npm start          # run the Electron app
+npm run dist:mac   # macOS DMG + zip (x64 and arm64)
+npm run dist:win   # Windows NSIS installer + portable exe (x64)
+npm run dist:all   # both platforms
+```
+
+Build output goes to `dist/`. The Electron app launches full screen; press **F11** to toggle full screen. The Electron main process serves the game through a privileged `app://` protocol so `fetch`, `HEAD` requests and audio/video range requests work without a local web server.
 
 ## Screens
 
@@ -37,7 +49,7 @@ The game is a sequence of four views:
 5. **Launch**: the power meter sweeps 0 → 100 → 0 with an eased curve. Press Space to launch; the value at that moment becomes the boost (0–100%).
 6. **Flight**: hold Space to burn fuel and climb, ◀ ▶ (or A/D) to steer, ↓ to settle. At the top of the arc Jonathan flips upside down and thrust only pushes downward. Landing returns to the hub.
 7. **Hub**: Jonathan walks in between the shop (left) and the launcher (right). Walk up the stairs to reach the launcher, or into the shop door.
-8. **Shop**: Jonathan walks in, the shop owner chats with him (welcome on the first visit, then random ambient lines), and the wall items equip upgrades. Walk into the left door to leave.
+8. **Shop**: Jonathan walks in, the shop owner chats with him. A new game always opens with the welcome dialogue; after that, any available gift or paper trade comes first, followed by one ambient dialogue per visit. Ambient dialogues play in random order without repeating until all have played, then the cycle resets. Dialogue progress is saved. Walk into the left door to leave.
 9. **Launcher**: the steam launcher with the oscillating pressure meter; Space launches, ← returns to the hub.
 
 ## Controls
@@ -93,7 +105,7 @@ One IIFE in `index.html`:
 - `sprites/` — 4×4 sprite grids (`jc-walk.png`, `jc-jump.png`, `jc-idle.png`, `jc-crouch.png`, `jc-fly.png`, `jc-fall.png`, `jc-fall-crouch.png`); `jc-main.webp` for the menu and celebration art
 - `music/` — intro, launch and flight themes
 - `fonts/molle.woff2` — display font for the game title
-- `dialogue.json` — shop-owner dialogue (`welcome` on the first visit, `ambient` picked at random afterwards)
+- `dialogue.json` — all shopkeeper dialogue: `welcome`, `ambient`, `trade` (asks, plural names, number words, offer/choices/replies and placeholders) and `gifts` (birdcage, partridge, bird feed, bird brain)
 - `tutorial-screen.png`, `favicon.png`, `santa-sprite.png` (in-game Santa)
 
 ## Known limitations

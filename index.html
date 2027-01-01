@@ -8,11 +8,12 @@
 <style>
   @font-face { font-family:'Molle'; font-style:italic; src:url(fonts/molle.woff2) format('woff2'); font-display:swap; }
   * { box-sizing: border-box; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 18px;
+  html, body { width:100%; height:100%; }
+  body { margin: 0; min-height: 100vh; display:block; padding: 0; overflow:hidden;
     background: #101a35; color: white; font-family: system-ui, sans-serif; }
-  main { width: min(100%, 900px); }
-  .stage { position:relative; overflow:hidden; border:2px solid #52668e; border-radius:16px; margin-top:12px; }
-  canvas { display:block; width:100%; height:auto; background:#8bd5f5; }
+  main { width:100vw; height:100vh; }
+  .stage { position:relative; width:100vw; height:100vh; overflow:hidden; border:0; border-radius:0; margin:0; }
+  canvas { display:block; width:100%; height:100%; background:#8bd5f5; }
   .hud { position:absolute; left:14px; right:14px; bottom:12px; z-index:2; display:flex; align-items:center; justify-content:flex-end; gap:24px;
     padding:8px 14px; border-radius:8px; background:#0a120ee6; border:1px solid #2f6b4d;
     color:#6fe0a3; font:600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -314,7 +315,6 @@
   #loading-continue:hover { color:#e8f0ff; }
   #loading-continue.ready { visibility:visible; }
   #loading-continue.gone { display:none; }
-  @media(max-width:520px) { body { padding:10px; } }
 </style>
 </head>
 <body>
@@ -479,10 +479,29 @@
         <div class="credits-roll" id="credits-roll">
           <h2>Jonathan Christmas</h2>
           <div class="credits-sub">a man of mirth</div>
-          <div class="credit-line"><span class="credit-role">Starring</span><br>Jonathan Christmas</div>
-          <div class="credit-line"><span class="credit-role">The North Pole</span><br>Workshop &amp; Air Service</div>
-          <div class="credit-line"><span class="credit-role">Music</span><br>This Generous Man · Man of Mirth</div>
-          <div class="credit-line"><span class="credit-role">Flight Crew</span><br>Birds, Boosts &amp; a Very Large Satellite</div>
+          <div class="credit-line"><span class="credit-role">STARRING</span><br><br></div>
+          <div class="credit-line"><span class="credit-role">Jonathan Christmas</span></div>
+          <div class="credit-line"><span class="credit-role">Jonathan Shopkeeper</span></div>
+          <div class="credit-line"><span class="credit-role">Jonathan Spaceman</span></div>
+          <div class="credit-line"><span class="credit-role">Chronothan Jestmas</span></div>
+          <div class="credit-line"><span class="credit-role">Ten million turkeys</span></div>
+          <div class="credit-line"><span class="credit-role">One billion owls</span></div>
+          <div class="credit-line"><span class="credit-role">Gazillions of geese</span></div>
+          <div class="credit-line"><span class="credit-role">Ridiculous number of robins</span></div>
+          <div class="credit-line"><span class="credit-role">A number of airliners</span></div>
+          <div class="credit-line"><span class="credit-role">Some rockets</span></div>
+          <div class="credit-line"><span class="credit-role">Lots of satellites</span><br><br></div>
+          <div class="credit-line"><span class="credit-role"><del>One really big satellite</del></span><br><br></div>
+          <div class="credit-line"><span class="credit-role"><del>Actually it was supposed to be the International Space Station wasn't it?</del></span><br><br></div>
+          <div class="credit-line"><span class="credit-role"><del>The International Space Station (ISS)</del></span><br><br></div>
+          <div class="credit-line"><span class="credit-role">MUSIC</span><br><br></div>
+          <div class="credit-line"><span class="credit-role">Man of Mirth - intro theme</span></div>
+          <div class="credit-line"><span class="credit-role">Man of Mirth - main theme</span></div>
+          <div class="credit-line"><span class="credit-role">Man of Mirth - epilogue</span></div>
+          <div class="credit-line"><span class="credit-role">This Generous Man - menu theme</span></div>
+          <div class="credit-line"><span class="credit-role">This Generous Man - credits theme</span></div>
+          <div class="credit-line"><span class="credit-role">The Long Walk Home</span></div>
+          <div class="credit-line"><span class="credit-role">Ambient Background Track</span></div>
           <div class="credit-line"><span class="credit-role">Thanks for flying</span><br>Merry Christmas!</div>
           <div class="credits-end">THE END</div>
         </div>
@@ -541,6 +560,7 @@
   const SHOP_DOOR_LEFT = 106, SHOP_DOOR_RIGHT = 142; // the drawn shop door
   const SHOP_EXIT_X = 100; // right edge of the interior door
   const SHOP_COUNTER_LEFT = 488, SHOP_COUNTER_RIGHT = 684; // shopkeeper's counter top edges
+  const SHOP_COUNTER_TOP = GROUND - 58; // lowered so the shopkeeper sprite stays visible
   const SHOP_OWNER_X = 588; // shopkeeper and hanging sign centre
   // Each upgrade is a straight trade for paper items instead of cash.
   const UPGRADE_TRADES = {
@@ -1434,7 +1454,7 @@
   const shopStoredPaper = emptyPaperCounts(); // paper trades received, one shelf per type
   const launcherEggs = [];  // { type, flightsLeft } collected eggs waiting to hatch
   let shopNotice = '', shopNoticeUntil = 0;
-  let sellModalOpen = false, sellRAF = 0, shopVisitStage = 0; // 0 trade, 1 follow-up chat, 2 done
+  let sellModalOpen = false, sellRAF = 0;
   const SELL_GREETINGS = [
     'Any paper for me this time?',
     'I need some paper!',
@@ -2744,7 +2764,7 @@
     if (scene === 'shop') {
       if (shopRoom === 0) {
         if (player.x <= SHOP_EXIT_X) return shopExitBlocked ? '' : '⏎ to exit shop';
-        if (atShopCounter() && shopVisitStage < 2) return '⏎ to talk to shopkeeper';
+        if (atShopCounter() && canChatWithShopkeeper()) return '⏎ to talk to shopkeeper';
         return '';
       }
       return '';
@@ -3752,41 +3772,41 @@
   const UPGRADE_CATEGORIES = [
     { name: 'Birds', iconBase: 1, upgrades: [
       {
-        id: 'grass', name: 'Grass', price: 10, available: true,
-        desc: 'A favourite fowl feast-food.',
+        id: 'grass', name: 'A HANDFUL OF GRASS I FOUND IN THE GARDEN', price: 10, available: true,
+        desc: 'A favourite food for fowl. Fit for fowl to feast on!',
         icon: 'upgrades/upgrade-grass-2.png'
       },
       {
-        id: 'clover', name: 'Clover', price: 10, available: true,
-        desc: 'A tasty treat for turkeys.',
+        id: 'clover', name: 'A PIECE OF CLOVER I FOUND IN THE GARDEN', price: 10, available: true,
+        desc: 'A truly terrific tasty treat for turkeys tea-time.',
         icon: 'upgrades/upgrade-clover-2.png'
       },
       {
-        id: 'worm', name: 'Worm', price: 10, available: true,
-        desc: 'A wriggling repast for robins.',
+        id: 'worm', name: 'A SOLITARY WORM I FOUND IN THE GARDEN', price: 10, available: true,
+        desc: 'A wriggling repast requested by robins.',
         icon: 'upgrades/upgrade-worm-2.png'
       },
       {
-        id: 'mouse', name: 'Mouse', price: 10, available: true,
+        id: 'mouse', name: 'A MOUSE I FOUND IN THE GARDEN', price: 10, available: true,
         desc: 'A brilliant breakfast for barn owls.',
         icon: 'upgrades/upgrade-mouse-2.png'
       },
       {
-        id: 'birdcage', name: 'Birdcage', price: 20, available: true,
+        id: 'birdcage', name: 'A BIRDCAGE', price: 20, available: true,
         desc: 'Stops birds escaping after each flight.',
         icon: 'upgrades/upgrade-cage.png'
       },
       {
-        id: 'partridge', name: 'Partridge in a pear tree', price: 30, available: true,
+        id: 'partridge', name: 'PEAR', price: 30, available: true,
         desc: 'When walking back to base after a flight, partridges have a chance of appearing in the trees.'
       },
       {
-        id: 'feed-birds', name: 'Birdfeed', price: 10, available: true,
+        id: 'feed-birds', name: 'BIRDFEED', price: 10, available: true,
         desc: 'Increase bird stamina.'
       },
       {
-        id: 'bird-brain', name: 'Bird brain', price: 40, available: true,
-        desc: 'Release all your birds into the shop. They wander both shop rooms, peck at the floor and take short flights. They may lay eggs between flights for you to collect; collected eggs stay with the launcher birds and hatch after one or two flights into a new bird.'
+        id: 'bird-brain', name: 'BIRDBRAIN', price: 40, available: true,
+        desc: 'Move your flock to the shop!'
       },
     ]},
     { name: 'Launcher', iconBase: 5, upgrades: [
@@ -3972,19 +3992,29 @@
       shopBirds.push(makeShopBird(type, room));
     }
   }
+  const SHOPKEEPER_FRAME_COUNT = 16;
+  const SHOPKEEPER_FRAME_MS = 125;
+  const SHOPKEEPER_SHEET_COLS = 4, SHOPKEEPER_SHEET_ROWS = 4;
+  const SHOPKEEPER_DRAW_SIZE = 100;
+  // In each 128x128 frame of shopkeeper.png the figure's feet end at y=122.
+  const SHOPKEEPER_FEET_FRACTION = 122 / 128;
+  const shopkeeperSheet = new Image();
+  shopkeeperSheet.src = 'sprites/shopkeeper.png';
+  function drawShopkeeperFrame(frame, size) {
+    if (!shopkeeperSheet.complete || !shopkeeperSheet.naturalWidth) return;
+    const fw = shopkeeperSheet.naturalWidth / SHOPKEEPER_SHEET_COLS;
+    const fh = shopkeeperSheet.naturalHeight / SHOPKEEPER_SHEET_ROWS;
+    const f = ((frame % SHOPKEEPER_FRAME_COUNT) + SHOPKEEPER_FRAME_COUNT) % SHOPKEEPER_FRAME_COUNT;
+    const sx = (f % SHOPKEEPER_SHEET_COLS) * fw;
+    const sy = Math.floor(f / SHOPKEEPER_SHEET_COLS) * fh;
+    ctx.drawImage(shopkeeperSheet, sx, sy, fw, fh, -size / 2, -size / 2, size, size);
+  }
   function drawShopOwner(x, feetY) {
-    ctx.save(); ctx.translate(x, feetY);
-    ctx.fillStyle = '#2f4a3a';
-    ctx.beginPath();
-    if (ctx.roundRect) ctx.roundRect(-22, -70, 44, 70, 8); else ctx.rect(-22, -70, 44, 70);
-    ctx.fill();
-    ctx.fillStyle = '#d8c9a8'; ctx.fillRect(-14, -50, 28, 50);
-    ctx.fillStyle = '#e9b995'; ctx.beginPath(); ctx.arc(0, -86, 14, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#eee9df'; ctx.beginPath(); ctx.ellipse(0, -77, 12, 8, 0, 0, Math.PI); ctx.fill();
-    ctx.fillStyle = '#7a1f24'; ctx.beginPath(); ctx.arc(0, -96, 15, Math.PI, 0); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillRect(-16, -98, 32, 5);
-    ctx.beginPath(); ctx.arc(14, -97, 4, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#342c2b'; ctx.beginPath(); ctx.arc(-5, -88, 1.6, 0, Math.PI*2); ctx.arc(5, -88, 1.6, 0, Math.PI*2); ctx.fill();
+    const frame = Math.floor(performance.now() / SHOPKEEPER_FRAME_MS) % SHOPKEEPER_FRAME_COUNT;
+    const size = SHOPKEEPER_DRAW_SIZE;
+    ctx.save();
+    ctx.translate(x, feetY - size * (SHOPKEEPER_FEET_FRACTION - 0.5));
+    drawShopkeeperFrame(frame, size);
     ctx.restore();
   }
   function drawShopDoorway(x, label) {
@@ -4297,14 +4327,23 @@
       drawShopDoorway(24, 'EXIT');
       drawShopShelves();
 
-      // Counter and shop owner. The upgrade currently being aimed for sits
-      // flush on the counter top, glowing and clickable.
-      ctx.fillStyle = '#3a2416'; ctx.fillRect(SHOP_COUNTER_LEFT + 8, GROUND-72, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT - 16, 72);
-      ctx.fillStyle = '#5a3a20'; ctx.fillRect(SHOP_COUNTER_LEFT, GROUND-82, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT, 14);
+      // Shopkeeper behind a low counter on two vertical posts. The upgrade
+      // currently being aimed for sits flush on the counter top, glowing and
+      // clickable.
+      drawShopOwner(SHOP_OWNER_X, GROUND);
+      const counterH = GROUND - SHOP_COUNTER_TOP;
+      ctx.fillStyle = '#3a2416';
+      ctx.fillRect(SHOP_COUNTER_LEFT + 18, SHOP_COUNTER_TOP, 14, counterH);
+      ctx.fillRect(SHOP_COUNTER_RIGHT - 32, SHOP_COUNTER_TOP, 14, counterH);
+      ctx.fillStyle = '#4a2f1c';
+      ctx.fillRect(SHOP_COUNTER_LEFT + 22, SHOP_COUNTER_TOP + 14, 6, counterH - 14);
+      ctx.fillRect(SHOP_COUNTER_RIGHT - 28, SHOP_COUNTER_TOP + 14, 6, counterH - 14);
+      ctx.fillStyle = '#5a3a20'; ctx.fillRect(SHOP_COUNTER_LEFT, SHOP_COUNTER_TOP, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT, 14);
+      ctx.fillStyle = '#6f4a2a'; ctx.fillRect(SHOP_COUNTER_LEFT, SHOP_COUNTER_TOP, SHOP_COUNTER_RIGHT - SHOP_COUNTER_LEFT, 3);
       const target = currentShopTarget();
       shopCounterTarget = target || null;
       if (target) {
-        const tx = SHOP_COUNTER_LEFT + 40, tb = GROUND - 82, ts = 52;
+        const tx = SHOP_COUNTER_LEFT + 40, tb = SHOP_COUNTER_TOP, ts = 52;
         const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 250);
         const glow = ctx.createRadialGradient(tx, tb - ts / 2, 4, tx, tb - ts / 2, 44);
         glow.addColorStop(0, `rgba(255, 220, 130, ${0.35 + pulse * 0.25})`);
@@ -4320,7 +4359,6 @@
       } else {
         shopCounterTargetRect = null;
       }
-      drawShopOwner(SHOP_OWNER_X, GROUND-82);
       // Hanging sign above the owner; part of the scene, so it stays up during dialogue.
       const sx = SHOP_OWNER_X, sy = GROUND - 250;
       ctx.strokeStyle = '#8a7350'; ctx.lineWidth = 2;
@@ -4375,6 +4413,7 @@
   }
   // ---- Shop: walk in, chat with the owner, click the wall items ----------
   let shopWelcomePlayed = false, shopExitBlocked = false;
+  let shopVisitTradeDone = false, shopVisitAmbientDone = false;
   const shopPlayedAmbient = new Set();
   let dialogueLines = [], dialogueIndex = 0, dialogueOpen = false, dialogueOnClose = null;
   const SPEAKERS = { 'shop-owner': 'Shop Owner', jc: 'Jonathan Christmas' };
@@ -4384,7 +4423,8 @@
     fadeTo(() => {
       scene = 'shop';
       shopRoom = 0;
-      shopVisitStage = 0;
+      shopVisitTradeDone = false;
+      shopVisitAmbientDone = false;
       closeUpgradeModal();
       closeSellDialogue();
       playAudioFaded(shopTheme, SHOP_THEME_VOLUME); // resumes where it was paused
@@ -4414,6 +4454,10 @@
   function pickAmbientLines() {
     const list = (dialogueData && dialogueData.ambient) || [];
     if (!list.length) return [];
+    // Drop any stale indexes if the ambient dialogue list has changed.
+    for (const i of [...shopPlayedAmbient]) {
+      if (!Number.isInteger(i) || i < 0 || i >= list.length) shopPlayedAmbient.delete(i);
+    }
     let pool = list.map((_, i) => i).filter(i => !shopPlayedAmbient.has(i));
     if (!pool.length) { shopPlayedAmbient.clear(); pool = list.map((_, i) => i); }
     const pick = pool[Math.floor(Math.random() * pool.length)];
@@ -4551,37 +4595,53 @@
     renderDialogue();
   }
   function startShopChat() {
-    let lines;
-    if (!shopWelcomePlayed) {
-      shopWelcomePlayed = true;
-      lines = ((dialogueData && dialogueData.welcome) || []).slice();
-    } else {
-      lines = pickAmbientLines();
-    }
-    if (lines.length) openDialogue(lines);
+    const lines = pickAmbientLines();
+    if (!lines.length) return false;
+    shopVisitAmbientDone = true;
+    saveGame();
+    openDialogue(lines);
+    return true;
+  }
+  function canChatWithShopkeeper() {
+    if (!shopWelcomePlayed) return true;
+    if (!shopVisitTradeDone && (eligibleGiftUpgrade() || nextPaperTradeItem())) return true;
+    return !shopVisitAmbientDone;
   }
   function talkToShopkeeper() {
     if (shopRoom !== 0 || dialogueOpen || sellModalOpen || !atShopCounter()) return;
-    if (shopVisitStage >= 2) {
+    if (!canChatWithShopkeeper()) {
       shopNotice = 'You have already chatted with the shopkeeper this visit.';
       shopNoticeUntil = performance.now() + 2000;
       return;
     }
-    const tradeStage = shopVisitStage === 0;
-    shopVisitStage++;
-    // Any eligible gift takes priority in the current conversation.
-    const giftItem = eligibleGiftUpgrade();
-    if (giftItem) {
-      const giftLines = buildGiftLines(giftItem);
-      if (giftLines) { openDialogue(giftLines); return; }
+    // The very first conversation in a new game is always the welcome.
+    if (!shopWelcomePlayed) {
+      shopWelcomePlayed = true;
+      saveGame();
+      const lines = ((dialogueData && dialogueData.welcome) || []).slice();
+      if (lines.length) { openDialogue(lines); return; }
     }
-    if (tradeStage) {
+    // Then any open gift or paper trade comes before the ambient chat.
+    if (!shopVisitTradeDone) {
+      const giftItem = eligibleGiftUpgrade();
+      if (giftItem) {
+        const giftLines = buildGiftLines(giftItem);
+        if (giftLines) {
+          shopVisitTradeDone = true;
+          openDialogue(giftLines);
+          return;
+        }
+      }
       const tradeItem = nextPaperTradeItem();
-      if (tradeItem) { openDialogue(buildTradeLines(tradeItem)); return; }
-      // No transaction available: use this conversation for the chat.
-      shopVisitStage = 2;
+      if (tradeItem) {
+        shopVisitTradeDone = true;
+        openDialogue(buildTradeLines(tradeItem));
+        return;
+      }
     }
-    startShopChat();
+    if (!shopVisitAmbientDone && startShopChat()) return;
+    shopNotice = 'You have already chatted with the shopkeeper this visit.';
+    shopNoticeUntil = performance.now() + 2000;
   }
   function openDialogue(lines, onClose = null) {
     if (!lines || !lines.length) return;
@@ -5478,6 +5538,10 @@
         shopStoredPaper: { ...shopStoredPaper },
         shopEggs: shopEggs.map(egg => ({ type: egg.type, room: egg.room, x: egg.x })),
         launcherEggs: hasUpgrade('birdcage') ? launcherEggs.map(egg => ({ type: egg.type, flightsLeft: egg.flightsLeft })) : [],
+        shopDialogue: {
+          welcomePlayed: shopWelcomePlayed,
+          ambientPlayed: [...shopPlayedAmbient].sort((a, b) => a - b)
+        },
         upgrades: {
           boxes: UPGRADE_BOXES.map(box => !!box.owned),
           suit: !!SUIT_ITEM.owned
@@ -5556,6 +5620,15 @@
         if (egg && BIRD_TYPES.includes(egg.type))
           launcherEggs.push({ type: egg.type, flightsLeft: Math.max(1, Number(egg.flightsLeft) || 1) });
       }
+      const savedShopDialogue = data.shopDialogue || {};
+      shopWelcomePlayed = !!savedShopDialogue.welcomePlayed;
+      shopPlayedAmbient.clear();
+      for (const idx of (savedShopDialogue.ambientPlayed || [])) {
+        const n = Number(idx);
+        if (Number.isInteger(n) && n >= 0) shopPlayedAmbient.add(n);
+      }
+      shopVisitTradeDone = false;
+      shopVisitAmbientDone = false;
       const upgrades = data.upgrades || {};
       if (Array.isArray(upgrades.boxes)) {
         upgrades.boxes.forEach((owned, i) => {
@@ -5607,8 +5680,10 @@
     Object.assign(shopStoredPaper, emptyPaperCounts());
     launcherEggs.length = 0;
     shopNotice = ''; shopNoticeUntil = 0;
-    shopVisitStage = 0;
+    shopVisitTradeDone = false;
+    shopVisitAmbientDone = false;
     shopWelcomePlayed = false;
+    shopPlayedAmbient.clear();
     for (const box of UPGRADE_BOXES) box.owned = false;
     SUIT_ITEM.owned = true;
     LIGHTNING_SUIT_ITEM.owned = true;
@@ -6587,6 +6662,7 @@
     ...COLLECTIBLE_TYPES.filter(t => t !== AIRLINER_TYPE).flatMap(t =>
       Array.from({ length: COLLECTIBLE_FRAMES }, (_, i) => ({ url: `sprites/collectibles/${t}-${i + 1}.png`, type: 'image' }))),
     { url: 'sprites/collectibles/airliner.png', type: 'image' },
+    { url: 'sprites/shopkeeper.png', type: 'image' },
     ...UPGRADE_BOXES.map(b => ({ url: b.icon, type: 'image' })),
     { url: 'christmas-man-suit.png', type: 'image' },
     { url: 'favicon.png', type: 'image' },

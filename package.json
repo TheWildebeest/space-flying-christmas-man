@@ -1,0 +1,76 @@
+{
+  "name": "space-flying-christmas-man",
+  "productName": "Jonathan Christmas - A Man Of Mirth",
+  "version": "1.0.0",
+  "description": "Space Flying Christmas Man — a single-file HTML5 canvas game about Jonathan Christmas riding a rocket through a thunderstorm.",
+  "author": "Jonathan Christmas",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:all": "electron-builder --mac --win"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.spaceflyingchristmasman.app",
+    "productName": "Jonathan Christmas - A Man Of Mirth",
+    "copyright": "Copyright © 2026 Jonathan Christmas. All rights, merry and brights, and winter nights reserved",
+    "asar": true,
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "index.html",
+      "favicon.png",
+      "tutorial-screen.png",
+      "dialogue.json",
+      "christmas-man-suit.png",
+      "lightning-man-suit.png",
+      "sprites/**/*",
+      "fonts/**/*",
+      "music/**/*",
+      "sfx/**/*",
+      "upgrades/**/*",
+      "video/jc-intro.mp4",
+      "video/jc-ending.mp4",
+      "!**/.DS_Store"
+    ],
+    "mac": {
+      "category": "public.app-category.games",
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] },
+        { "target": "zip", "arch": ["x64", "arm64"] }
+      ],
+      "icon": "build/icon.png",
+      "identity": null
+    },
+    "dmg": {
+      "title": "Jonathan Christmas"
+    },
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "build/icon.png",
+      "signExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Jonathan Christmas"
+    }
+  }
+}

@@ -30,7 +30,7 @@
     },
     {
       "character": "jc",
-      "shop-owner": "Oh gosh that's terrible! Hopefully my trusty white crocs will keep me stable while airborne..."
+      "content": "Oh gosh that's terrible! Hopefully my trusty white crocs will keep me stable while airborne..."
     },
     {
       "character": "shop-owner",
@@ -121,28 +121,72 @@
       {
         "character": "jc",
         "content": "Oh dear! What a bummer."
+      },
+      {
+        "character": "jc",
+        "content": "I'll keep an eye out while I'm flying around."
       }
     ],
     [
       {
         "character": "shop-owner",
-        "content": "Such a shame about the paper kites."
+        "content": "All those Christmas cards! We had just piled them up, ready to take to the post office..."
       },
       {
         "character": "jc",
-        "content": "Oh? What happened?"
+        "content": "Another casualty of the storm, I assume?"
       },
       {
         "character": "shop-owner",
-        "content": "The schoolchildren had a crafts day, and they had made paper kites as Christmas presents. They were going to give them to their parents this evening!"
-      },
-      {
-        "character": "shop-owner",
-        "content": "We were storing them here, but the wind... *sigh*"
+        "content": "Yes... they all got swept up so quickly..."
       },
       {
         "character": "jc",
-        "content": "Oh dear! What a bummer."
+        "content": "That's such a shame. I'll be sure to grab any I happen to fly past though!"
+      }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "Still so gutted about those paper planes!"
+      },
+      {
+        "character": "jc",
+        "content": "Oh dear..."
+      },
+      {
+        "character": "shop-owner",
+        "content": "They were part of a project run by the local origami community group."
+      },
+      {
+        "character": "jc",
+        "content": "Mucho irritating-o!"
+      },
+      {
+        "character": "jc",
+        "content": "I'll see if I can't find some when I'm up there later!"
+      }
+    ],
+    [
+      {
+        "character": "shop-owner",
+        "content": "I just got off the phone with the head of the local choir again..."
+      },
+      {
+        "character": "shop-owner",
+        "content": "The printed carol sheets were all ready to go, they were due to be picked up tomorrow... but..."
+      },
+      {
+        "character": "jc",
+        "content": "A gust of wind came in and blew them all away?"
+      },
+      {
+        "character": "shop-owner",
+        "content": "No-one is going to trust me with anything made from paper ever again!"
+      },
+      {
+        "character": "jc",
+        "content": "Maybe I can help... I'll see if I can find any when I'm flapping about outside."
       }
     ],
     [
@@ -284,10 +328,10 @@
   ],
   "trade": {
     "asks": {
-      "paper-card": "I haven't sent any Christmas cards yet, I need about {words}, do you think you could get some for me?",
-      "paper-hymn": "The carol service is short of hymn sheets, I need about {words}, do you think you could get some for me?",
-      "paper-plane": "The children are folding paper planes, I need about {words}, do you think you could get some for me?",
-      "paper-kite": "The village kite display needs paper kites, I need about {words}, do you think you could get some for me?"
+      "paper-card": "Have you found any Christmas cards while you've been flying around out there? I desperately need about {words}, do you think you could get some for me?",
+      "paper-hymn": "The carol service is tomorrow night. They don't have any of their hymn sheets because of me... Have you found any flying about out there? I need at least {words}.",
+      "paper-plane": "The origami group are asking about their paper planes, if I could get at least {words} to them it would get them off my back...",
+      "paper-kite": "We've got the village kite display coming up in January... have you managed to track any of the kites down? Having at least {words} would mean we can at least go ahead with the festival and not have to cancel!"
     },
     "paperNames": {
       "paper-card": "Christmas cards",
@@ -302,12 +346,12 @@
       "20": "twenty",
       "50": "fifty"
     },
-    "offer": "I'll give you {name} for {words} {plural}. What do you say?",
+    "offer": "All I can offer you in return for {words} {plural} is this humble {name}.",
     "giveChoice": "Give him {words} {plural} (you have {have})",
-    "declineChoice": "Not now",
-    "decline": "Maybe next time, Jonathan.",
-    "notEnough": "You've only got {have} {plural}. I need {count} — come back when you have enough!",
-    "success": "A pleasure doing business! The {name} is yours."
+    "declineChoice": "Sorry, not today.",
+    "decline": "Ok no worries. Maybe next time, Jonathan.",
+    "notEnough": "Ah... I'm only seeing {have} {plural} there. I really do need {count} at minimum. Maybe come back when you have found some more?",
+    "success": "Wonderful, thank you so much! Please take this {name} — I know it's not much... maybe you'll find a use for it though."
   },
   "gifts": {
     "birdcage": [
