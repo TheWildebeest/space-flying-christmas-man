@@ -1,2 +1,6 @@
 sprites/legacy
 music/draft
+node_modules/
+dist/
+.rook-loop
+artwork
